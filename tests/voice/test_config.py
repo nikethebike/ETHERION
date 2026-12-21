@@ -28,14 +28,16 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertEqual(config.max_recording_bytes, 3_840_000)
 
     def test_rejects_boolean_integer_fields(self):
-        for field in (
+        fields = (
             "sample_rate_hz",
             "channels",
             "sample_width_bytes",
             "chunk_duration_ms",
             "max_recording_seconds",
             "audio_queue_max_chunks",
-        ):
+        )
+
+        for field in fields:
             with self.subTest(field=field):
                 config = VoiceConfig()
                 object.__setattr__(config, field, True)
@@ -44,14 +46,16 @@ class VoiceConfigTests(unittest.TestCase):
                     config.validate()
 
     def test_rejects_non_positive_integer_fields(self):
-        for field in (
+        fields = (
             "sample_rate_hz",
             "channels",
             "sample_width_bytes",
             "chunk_duration_ms",
             "max_recording_seconds",
             "audio_queue_max_chunks",
-        ):
+        )
+
+        for field in fields:
             with self.subTest(field=field):
                 config = VoiceConfig()
                 object.__setattr__(config, field, 0)
@@ -59,29 +63,29 @@ class VoiceConfigTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     config.validate()
 
-def test_rejects_unsupported_audio_format(self):
-    with self.assertRaises(ValueError):
-        VoiceConfig(sample_rate_hz=44100)
+    def test_rejects_unsupported_audio_format(self):
+        with self.assertRaises(ValueError):
+            VoiceConfig(sample_rate_hz=44100)
 
-    with self.assertRaises(ValueError):
-        VoiceConfig(channels=2)
+        with self.assertRaises(ValueError):
+            VoiceConfig(channels=2)
 
-    with self.assertRaises(ValueError):
-        VoiceConfig(sample_width_bytes=4)
+        with self.assertRaises(ValueError):
+            VoiceConfig(sample_width_bytes=4)
 
     def test_rejects_invalid_chunk_duration(self):
         for duration in (9, 101):
             with self.subTest(duration=duration):
                 with self.assertRaises(ValueError):
-                    VoiceConfig(chunk_duration_ms=duration).validate()
+                    VoiceConfig(chunk_duration_ms=duration)
 
     def test_rejects_excessive_recording_duration(self):
         with self.assertRaises(ValueError):
-            VoiceConfig(max_recording_seconds=601).validate()
+            VoiceConfig(max_recording_seconds=601)
 
     def test_rejects_excessive_queue_size(self):
         with self.assertRaises(ValueError):
-            VoiceConfig(audio_queue_max_chunks=10001).validate()
+            VoiceConfig(audio_queue_max_chunks=10001)
 
 
 if __name__ == "__main__":

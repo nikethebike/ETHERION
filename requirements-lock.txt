@@ -25,3 +25,6 @@ torch==2.11.0+cu126
 tqdm==4.70.2
 truststore==0.10.5
 typing_extensions==4.16.0
+cffi==2.1.1
+pycparser==3.12
+sounddevice==0.5.6
