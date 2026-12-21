@@ -1,14 +1,7 @@
-
-import sys
 import unittest
-from pathlib import Path
 from dataclasses import FrozenInstanceError
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "services" / "voice" / "src"))
-
-from voice_types import AudioBuffer, Transcript
-
+from services.voice.src.voice_types import AudioBuffer, Transcript
 
 class AudioBufferTests(unittest.TestCase):
 
