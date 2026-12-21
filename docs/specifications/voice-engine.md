@@ -61,14 +61,43 @@ Capture devices may use different formats. Conversion belongs to this layer.
 ### 3.3 Voice Activity Detection (VAD)
 
 Responsibilities:
-- Detect speech and non-speech segments.
-- Identify speech boundaries.
+- Process audio as a continuous stream of fixed-size PCM frames.
+- Detect voice activity and identify speech boundaries.
 - Avoid forwarding unnecessary silence to ASR.
-- Support configurable thresholds and timing parameters.
+- Emit speech-started and speech-ended events.
+- Preserve pre-roll audio preceding confirmed speech.
+- Support configurable thresholds, timing parameters, and noise adaptation.
+- Allow the detection backend to be replaced without changing the voice pipeline.
 
-VAD is an optional replaceable component.
+Initial implementation: Energy VAD.
 
-Initial candidate: Silero VAD.
+Energy VAD uses:
+- RMS audio level measurement in dBFS.
+- Adaptive noise-floor estimation.
+- Separate speech-start and continuation thresholds.
+- Hysteresis and duration-based confirmation.
+- Pre-roll buffering.
+- Silence-based speech termination.
+- Maximum segment duration.
+
+Initial configuration:
+- Frame duration: 20 ms.
+- Noise calibration: 500 ms.
+- Pre-roll: 200 ms.
+- Speech-start confirmation: 60 ms.
+- Minimum speech duration: 100 ms.
+- Silence termination: 600 ms.
+- Maximum segment duration: 30 seconds.
+
+Energy VAD detects audio activity based on signal levels. It does not provide semantic speech recognition and cannot reliably distinguish human speech from music, television, or other sustained noise.
+
+The initial calibration uses the median signal level. If sustained speech or loud noise dominates the calibration window, it may be learned as the noise floor and remain undetected until quieter audio allows the noise estimate to adapt.
+
+When the maximum segment duration is reached, the detector emits SPEECH_ENDED and resets its segment state. Continued speech can be detected as a new segment after the normal confirmation period.
+
+Future backend candidate: Silero VAD.
+
+Alternative VAD backends must implement the same streaming interface.
 
 ### 3.4 Automatic Speech Recognition (ASR)
 
@@ -158,11 +187,23 @@ Each component must expose a stable interface independent of its implementation.
 - stop()
 - get_device_info()
 
+
 ### VAD
 
-- process_frame()
-- reset()
-- close()
+- process_frame(frame: bytes) -> tuple[VADEvent, ...]
+- reset() -> None
+- flush() -> tuple[VADEvent, ...]
+
+Events:
+- SPEECH_STARTED: speech activity has been confirmed.
+- SPEECH_ENDED: speech segment has ended; the event carries the completed AudioBuffer.
+
+The detector processes one PCM frame per call.
+
+The implementation must preserve the configured audio format and frame size.
+
+The interface must remain independent of the selected VAD backend.
+
 
 ### ASR
 

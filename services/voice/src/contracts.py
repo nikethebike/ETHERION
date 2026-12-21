@@ -1,5 +1,6 @@
 from typing import Protocol
 
+from .vad_types import VADEvent
 from .voice_types import AudioBuffer, Transcript
 
 
@@ -10,8 +11,16 @@ class AudioInput(Protocol):
 
 
 class VoiceActivityDetector(Protocol):
-    async def contains_speech(self, audio: AudioBuffer) -> bool:
-        """Determine whether audio contains speech."""
+    def process_frame(self, frame: bytes) -> tuple[VADEvent, ...]:
+        """Process one audio frame and return VAD events."""
+        ...
+
+    def reset(self) -> None:
+        """Reset the detector state."""
+        ...
+
+    def flush(self) -> tuple[VADEvent, ...]:
+        """Finish processing and return any pending events."""
         ...
 
 
