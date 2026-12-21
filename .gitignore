@@ -1,0 +1,71 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ML artifacts
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.gguf
+*.bin
+checkpoints/*
+!checkpoints/.gitkeep
+training/checkpoints/*
+!training/checkpoints/.gitkeep
+training/datasets/*
+!training/datasets/.gitkeep
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Rust
+target/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+logs/*
+!logs/.gitkeep
+*.log
+*.tmp
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Generated training data
+training/processed/
+
+# Model weights and binary artifacts
+models/**/*.pt
+models/**/*.pth
+models/**/*.safetensors
+models/**/*.onnx
+models/**/*.gguf
+models/**/*.bin
+
+# Temporary Python test artifacts
+.coverage
+htmlcov/
+
+# Local backup files
+*.broken-backup
+*.backup-*

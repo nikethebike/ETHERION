@@ -1,0 +1,9 @@
+{
+  "epochs": 3,
+  "steps_per_epoch": 10,
+  "validation_steps": 3,
+  "checkpoint_interval": 5,
+  "checkpoint_path": "training/checkpoints/base-smoke-resume/latest.pt",
+  "log_interval": 1,
+  "max_steps": 9
+}
