@@ -1,12 +1,6 @@
-import sys
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "services" / "voice" / "src"))
-
-from config import VoiceConfig
-
+from services.voice.src.config import VoiceConfig
 
 class VoiceConfigTests(unittest.TestCase):
 
