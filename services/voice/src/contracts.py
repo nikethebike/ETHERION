@@ -1,0 +1,37 @@
+from typing import Protocol
+
+from .voice_types import AudioBuffer, Transcript
+
+
+class AudioInput(Protocol):
+    async def capture(self, max_duration_seconds: int) -> AudioBuffer:
+        """Capture audio from the selected input device."""
+        ...
+
+
+class VoiceActivityDetector(Protocol):
+    async def contains_speech(self, audio: AudioBuffer) -> bool:
+        """Determine whether audio contains speech."""
+        ...
+
+
+class SpeechRecognizer(Protocol):
+    async def transcribe(self, audio: AudioBuffer) -> Transcript:
+        """Convert audio into text."""
+        ...
+
+
+class SpeechSynthesizer(Protocol):
+    async def synthesize(self, text: str) -> AudioBuffer:
+        """Convert text into speech audio."""
+        ...
+
+
+class AudioOutput(Protocol):
+    async def play(self, audio: AudioBuffer) -> None:
+        """Play audio through the selected output device."""
+        ...
+
+    async def stop(self) -> None:
+        """Stop current audio playback."""
+        ...
