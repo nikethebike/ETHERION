@@ -69,3 +69,10 @@ htmlcov/
 # Local backup files
 *.broken-backup
 *.backup-*
+
+# Local application data
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*.db-*
+data/*.sqlite3-*
