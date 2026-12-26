@@ -1,0 +1,12 @@
+{
+  "profile_id": "eleonora_female_02",
+  "name": "Элеонора",
+  "role": "secondary_assistant",
+  "language": "Russian",
+  "gender": "female",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "generation_method": "voice_design",
+  "audio_path": "D:\\ETHERION-DATA\\voices\\design\\eleonora_female_02.wav",
+  "sample_text": "Доброе утро. Меня зовут Элеонора. Я готова помочь вам с вашими задачами. Давайте начнём.",
+  "voice_description": "A mature adult female voice, approximately 38 years old. Native Russian speaker with precise, natural Russian pronunciation. Low-medium pitch, rich, deep, velvety vocal timbre. Elegant, sophisticated and intellectually confident. Calm, composed and authoritative speaking manner. Natural human conversational delivery. Subtle emotional expression with restrained intonation. Measured speech rhythm with realistic pauses. Warm but not sweet, never childish or overly friendly. Sounds like a mature, intelligent personal AI assistant. Avoid anime voice acting, kawaii style, exaggerated sweetness, high-pitched tones, breathy childish delivery and robotic speech."
+}

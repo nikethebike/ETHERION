@@ -1,0 +1,12 @@
+{
+  "profile_id": "etherion_male_02",
+  "name": "ETHERION",
+  "role": "primary_assistant",
+  "language": "Russian",
+  "gender": "male",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "generation_method": "voice_design",
+  "audio_path": "D:\\ETHERION-DATA\\voices\\design\\etherion_male_02.wav",
+  "sample_text": "Доброе утро. Я Эфирион. Все системы работают штатно. Я готов приступить к работе.",
+  "voice_description": "A sophisticated adult male voice, approximately 40 years old. Deep, rich, smooth and resonant voice. Native Russian speaker with clear, standard Russian pronunciation. Calm, composed, intelligent and quietly confident personality. Natural conversational delivery with subtle warmth and restrained emotion. Precise articulation, elegant pacing and controlled intonation. Understated, professional and reassuring. No excessive enthusiasm, no cheerful announcer style, no theatrical performance, no robotic monotony. Sounds like an advanced personal AI assistant."
+}
