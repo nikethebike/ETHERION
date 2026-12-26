@@ -1,47 +1,27 @@
-# Development Roadmap
+# План развития ETHERION
 
-## Phase 1 — Foundation
-- [x] Define initial architecture
-- [ ] Create repository
-- [ ] Configure development environments
-- [ ] Establish coding standards
+[Текущие задачи и критерии проверки](../../TODO.md) · [История версий](../../CHANGELOG.md)
 
-## Phase 2 — Desktop
-- [ ] Tauri 2 application
-- [ ] Vue 3 interface
-- [ ] ETHERION design system
+## Основа и предварительная версия
 
-## Phase 3 — Core
-- [ ] Conversation engine
-- [ ] Context management
-- [ ] SQLite persistence
-- [ ] Model interface
+- [x] Объединить ядро, контракты, хранение диалогов и сервис синтеза в одном репозитории.
+- [x] Подключить SQLite, управление контекстом и потоковый провайдер llama.cpp.
+- [x] Реализовать захват аудио, VAD, синтез Qwen3-TTS и управляемое воспроизведение.
+- [x] Подготовить BPE-токенизатор, обработку данных, прототип Transformer и восстановление обучения из контрольной точки.
 
-## Phase 4 — Own language model
-- [ ] Tokenizer
-- [ ] Dataset pipeline
-- [ ] Transformer implementation
-- [ ] Training loop
-- [ ] Evaluation
+## Ближайшая цель — голосовой диалог
 
-## Phase 5 — Voice
-- [ ] Wake word: ETHERION
-- [ ] Voice activity detection
-- [ ] Russian speech recognition
-- [ ] Natural neural speech synthesis
-- [ ] Streaming and interruption
+- [ ] Сократить задержки и паузы между фразами на пользовательском оборудовании.
+- [ ] Добавить распознавание русской речи и режим записи по нажатию.
+- [ ] Связать аудиоввод, распознавание, контекст и потоковую озвучку.
+- [ ] Поддержать прерывание репликой и активацию по ключевой фразе.
 
-## Phase 6 — Agent platform
-- [ ] Planner
-- [ ] Tool registry
-- [ ] File operations
-- [ ] Controlled terminal access
-- [ ] Coding agent
-- [ ] Tests and Git integration
+## Дальнейшее развитие
 
-## Phase 7 — Ecosystem
-- [ ] Research
-- [ ] Documents and artifacts
-- [ ] MCP and integrations
-- [ ] Scheduled tasks
-- [ ] Multi-agent workflows
+- [ ] Измерить качество собственной языковой модели, обучить и сравнить её с базовыми моделями.
+- [ ] Создать настольный клиент на Tauri, Vue и TypeScript.
+- [ ] Добавить управление долговременной памятью и поиск по документам.
+- [ ] Реализовать планировщик задач и реестр инструментов с явными разрешениями на доступ к файлам, терминалу и Git.
+- [ ] Рассмотреть интеграции MCP, работу по расписанию и взаимодействие нескольких агентов.
+
+Очередность может меняться по итогам тестов. Даты следующих выпусков пока не назначены.

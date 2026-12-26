@@ -1,0 +1,16 @@
+# Сторонние компоненты
+
+[Уведомление об авторских правах ETHERION](LICENSE) относится к собственному коду и документации. Список ниже помогает найти исходные условия для основных внешних компонентов.
+
+| Компонент | Для чего используется | Условия и источники |
+|---|---|---|
+| llama.cpp | Локальный сервер генерации текста | [Репозиторий и лицензия](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) |
+| Qwen3-8B GGUF | Модель для примера запуска | [Карточка модели](https://huggingface.co/Qwen/Qwen3-8B-GGUF) |
+| Qwen3-TTS | Библиотека синтеза речи | [Репозиторий](https://github.com/QwenLM/Qwen3-TTS) |
+| Qwen3-TTS VoiceDesign и Base | Голоса по описанию и образцу | [VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) · [Base 0.6B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) |
+| PyTorch | Обучение и вычисления при синтезе | [Лицензия](https://github.com/pytorch/pytorch/blob/main/LICENSE) |
+| python-sounddevice и PortAudio | Запись и воспроизведение | [sounddevice](https://github.com/spatialaudio/python-sounddevice) · [PortAudio](https://www.portaudio.com/license.html) |
+
+Полные списки закреплённых версий находятся в [основном файле зависимостей](requirements-lock.txt) и [файле TTS](services/tts/requirements-lock.txt). При подготовке сборки проверьте условия именно тех версий, которые в неё входят.
+
+Веса моделей, исходные записи голосов и обучающие корпуса поставляются отдельно. Для клонирования голоса используйте только записи, на которые у вас есть разрешение. Для обучающих материалов сохраняйте сведения об источнике и условиях использования.

@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install core and voice dependencies
+        run: python -m pip install ./packages/contracts ./services/conversation ./services/engine sounddevice==0.5.6 pytest==9.2.0
+      - name: Run tests without GPU or microphone
+        run: python -m pytest -q -rs tests/contracts tests/conversation tests/engine tests/voice
+      - name: Check TTS protocol
+        working-directory: services/tts
+        run: python -m unittest discover -s tests -p test_worker_protocol.py

@@ -1,30 +1,28 @@
-# ETHERION Architecture
+# Архитектура ETHERION
 
-## Vision
+[Главная](../../README.md) · [План развития](../development/roadmap.md)
 
-ETHERION is a modular AI platform designed to operate locally,
-with a custom language model and a unified voice and text experience.
+ETHERION объединяет компоненты в одном репозитории. Приложение и синтезатор запускаются в разных процессах с отдельными зависимостями Python.
 
-## Main components
+| Каталог | Ответственность |
+|---|---|
+| [packages/contracts](../../packages/contracts) | Сообщения и события |
+| [services/engine](../../services/engine) | Выполнение запросов, контекст, бюджет токенов, llama.cpp |
+| [services/conversation](../../services/conversation) | Сохранение и получение истории из SQLite |
+| [services/voice](../../services/voice) | Микрофон, VAD, клиент TTS, потоковая обработка и воспроизведение |
+| [services/tts](../../services/tts) | Профили, загрузка весов, синтез и нормализация звука |
+| [training](../../training) | Подготовка данных, токенизация, Transformer, обучение и контрольные точки |
 
-1. Desktop application — user interface and interaction.
-2. Engine — model inference and conversation orchestration.
-3. Voice — wake word, voice activity detection, speech recognition and synthesis.
-4. Memory — conversation history and persistent knowledge.
-5. Agent — planning, tools and controlled computer interaction.
-6. Training — tokenizer, datasets, model training and evaluation.
+## Путь одного ответа
 
-## Initial deployment
+1. Консольный клиент готовит голос и формирует контекст из текстового вопроса.
+2. Провайдер получает от llama.cpp поток SSE и передаёт фрагменты разделителю предложений.
+3. Ограниченные очереди связывают получение фраз, синтез и последовательный вывод аудио.
+4. Клиент отправляет Worker сообщения JSON через стандартные потоки процесса. Worker возвращает путь к нормализованному WAV. Клиент проверяет формат и передаёт PCM в PortAudio.
+5. При отмене клиент прерывает вывод и завершает незаконченный запрос синтеза.
 
-Windows 11 desktop computer.
+Консольный режим пока обрабатывает вопросы независимо. Сохранение истории, захват звука и VAD доступны как компоненты. Полный голосовой диалог требует подключения ASR.
 
-## Hardware baseline
+## Проверенная конфигурация
 
-- CPU: Intel Core i5-10400F
-- RAM: 16 GB
-- GPU: NVIDIA RTX 2060 SUPER, 8 GB VRAM
-
-## Architectural rule
-
-The language model, application interface, voice processing and agent
-capabilities must remain separate modules with explicit interfaces.
+Windows 11, Intel Core i5-10400F, 16 ГБ оперативной памяти и NVIDIA RTX 2060 SUPER с 8 ГБ видеопамяти. Это ориентир для сравнения производительности. Собственные замеры следует проводить отдельно для холодного запуска и повторных запросов.

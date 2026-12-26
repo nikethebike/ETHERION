@@ -76,3 +76,14 @@ data/*.sqlite
 data/*.sqlite3
 data/*.db-*
 data/*.sqlite3-*
+
+# Python package builds and local backups
+build/
+*.egg-info/
+*.bak
+
+# Local audio and model data
+*.wav
+*.flac
+*.mp3
+/ETHERION-DATA/

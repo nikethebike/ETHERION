@@ -12,8 +12,8 @@ Voice Engine provides local speech input and speech output for ETHERION.
 It is an independent subsystem. It must not depend on a specific ASR, VAD,
 or TTS implementation.
 
-The initial release focuses on push-to-talk interaction. Wake-word detection,
-continuous listening, and advanced voice conversations are future capabilities.
+This document describes the target architecture. The alpha accepts typed requests.
+Push-to-talk and wake-word activation are future capabilities.
 
 ## 2. Design Principles
 
@@ -346,27 +346,15 @@ Tests are divided into:
 Tests must support mock components and must not require a physical microphone
 or downloaded model for ordinary CI execution.
 
-## 11. Initial Release Scope
+## 11. Implementation status in v0.1.0-alpha.1
 
-Voice Engine v0.1 includes:
-- Architecture and contracts.
-- Configuration.
-- Session lifecycle.
-- Mock implementations.
-- Unit tests.
+The repository includes voice contracts, session state, audio capture, VAD,
+a persistent Qwen3-TTS worker, sentence-based streaming and audio playback.
+The CLI accepts text. Microphone capture and VAD are tested separately.
 
-Voice Engine v0.2 is expected to add:
-- Real microphone capture.
-- Audio processing.
-- VAD integration.
-- ASR integration.
-
-Later releases:
-- TTS and playback.
-- Full conversational voice pipeline.
-- Streaming interaction and interruption.
-- Wake phrase "Эфирион".
-- Optional voice progress narration.
+ASR, push-to-talk, full conversational voice input, speech-triggered
+interruption, wake phrase activation and optional voice progress narration
+remain planned. See the [roadmap](../development/roadmap.md).
 
 ## 12. Acceptance Criteria
 

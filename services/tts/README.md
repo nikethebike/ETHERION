@@ -1,5 +1,7 @@
 # Qwen3 speech synthesis
 
+[Russian guide](README.ru.md) | [Project overview](../../README.en.md)
+
 The voice client runs a persistent Python worker on demand. The worker uses a separate environment because the TTS and main tokenizers have incompatible version constraints. The worker, profiles, tests and tooling live in this repository.
 
 ## Windows setup
