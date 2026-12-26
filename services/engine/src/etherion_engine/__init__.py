@@ -8,6 +8,7 @@ from .providers import (
     ProviderResponseError,
 )
 from .runtime import EtherionRuntime, RuntimeRequest, RuntimeResult, RuntimeState
+from .sentence_splitter import SentenceSplitter
 from .token_budget import (
     BudgetedContext,
     ContextBudgetExceeded,
@@ -31,6 +32,7 @@ __all__ = [
     "RuntimeRequest",
     "RuntimeResult",
     "RuntimeState",
+    "SentenceSplitter",
     "TokenBudgetManager",
     "TokenCounter",
     "TokenizerAdapter",

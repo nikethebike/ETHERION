@@ -9,6 +9,7 @@ description = "Core runtime services for ETHERION"
 requires-python = ">=3.13"
 dependencies = [
     "etherion-contracts==0.1.0",
+    "httpx2==2.18.1",
 ]
 
 [tool.setuptools]

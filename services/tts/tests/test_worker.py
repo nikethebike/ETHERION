@@ -50,6 +50,12 @@ class TTSWorkerTests(unittest.TestCase):
 
         self.worker = TTSWorker()
 
+    def test_prepare_loads_voice_without_generating_audio(self):
+        response = self.worker.handle({"command": "prepare", "profile_id": "etherion_male_02"})
+        self.engine.prepare.assert_called_once_with("etherion_male_02")
+        self.engine.generate.assert_not_called()
+        self.assertTrue(response["data"]["model_loaded"])
+
     def test_status_excludes_clone_without_sample(self):
         self.worker.profiles["clone"] = Mock(
             generation_method="voice_clone", audio_path=Path(self.temp_dir.name) / "missing.wav"

@@ -125,6 +125,10 @@ for line in sys.stdin:
                 "profile_id": request.get("profile_id"),
             }) + "\n")
 
+        if MODE == "slow_synthesis":
+            import time
+            time.sleep(20)
+
         response = {
             "protocol_version": 1,
             "request_id": request_id,
@@ -199,6 +203,19 @@ class TTSWorkerClientTests(unittest.IsolatedAsyncioTestCase):
 
         self.client = QwenTTSWorkerClient(config)
         return self.client
+
+    async def test_cancelled_request_does_not_poison_next_turn(self):
+        client = self.create_client("slow_synthesis")
+        original = await client.status()
+        pending = asyncio.create_task(client.synthesize("Test", "test"))
+        async with asyncio.timeout(3):
+            while not self.log_path.stat().st_size:
+                await asyncio.sleep(0.01)
+        pending.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await pending
+        self.assertFalse(client.is_running)
+        self.assertNotEqual(original["pid"], (await client.status())["pid"])
 
     async def test_status_returns_worker_data(self) -> None:
         client = self.create_client()

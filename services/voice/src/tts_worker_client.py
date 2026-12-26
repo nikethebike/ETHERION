@@ -103,6 +103,12 @@ class QwenTTSWorkerClient:
             await self._start_unlocked()
             return await self._request_unlocked("status")
 
+    async def prepare(self, profile_id: str) -> None:
+        """Warm up a profile without creating audio."""
+        async with self._lock:
+            await self._start_unlocked()
+            await self._request_unlocked("prepare", profile_id=profile_id)
+
     async def synthesize(
         self,
         text: str,
@@ -243,6 +249,11 @@ class QwenTTSWorkerClient:
                 process.stdout.readline(),
                 timeout=self._config.request_timeout_seconds,
             )
+
+        except asyncio.CancelledError:
+            # A late reply would otherwise be consumed by the next request.
+            await self._terminate_unlocked(process)
+            raise
 
         except asyncio.TimeoutError as exc:
             await self._terminate_unlocked(process)

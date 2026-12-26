@@ -42,6 +42,10 @@ class TTSWorker:
                 },
             )
 
+        if command == "prepare":
+            self.engine.prepare(message["profile_id"])
+            return make_response(request_id, success=True, data={"model_loaded": True})
+
         if command == "synthesize":
             profile_id = message["profile_id"]
 

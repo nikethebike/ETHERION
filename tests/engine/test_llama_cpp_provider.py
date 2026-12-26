@@ -274,3 +274,184 @@ def test_provider_rejects_invalid_context():
             await provider.generate("invalid")
 
     asyncio.run(scenario())
+
+class FakeStreamingResponse:
+    def __init__(self, lines, block_after_lines=False):
+        self.lines = lines
+        self.block_after_lines = block_after_lines
+        self.closed = False
+        self.waiting = asyncio.Event()
+
+    def raise_for_status(self):
+        return None
+
+    async def aread(self):
+        return b""
+
+    async def aiter_lines(self):
+        for line in self.lines:
+            yield line
+
+        if self.block_after_lines:
+            self.waiting.set()
+            await asyncio.Future()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        self.closed = True
+
+
+class FakeStreamingClient:
+    def __init__(self, response):
+        self.response = response
+        self.closed = False
+        self.request = None
+
+    def stream(self, method, url, **kwargs):
+        self.request = {
+            "method": method,
+            "url": url,
+            **kwargs,
+        }
+        return self.response
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        self.closed = True
+
+
+def test_provider_streams_text_fragments_in_order(monkeypatch):
+    async def scenario():
+        response = FakeStreamingResponse([
+            'data: {"choices":[{"delta":{"content":"Hello"}}]}',
+            "",
+            'data: {"choices":[{"delta":{"content":" world"}}]}',
+            "",
+            "data: [DONE]",
+            "",
+        ])
+        client = FakeStreamingClient(response)
+
+        monkeypatch.setattr(
+            "etherion_engine.providers.llama_cpp.httpx2.AsyncClient",
+            lambda **kwargs: client,
+        )
+
+        provider = LlamaCppProvider(
+            model="etherion-qwen3-8b",
+            temperature=0.3,
+            max_tokens=512,
+            enable_thinking=False,
+        )
+
+        fragments = [
+            fragment
+            async for fragment in provider.stream(make_context())
+        ]
+
+        assert fragments == ["Hello", " world"]
+
+        request = client.request
+        assert request["method"] == "POST"
+        assert request["url"].endswith("/v1/chat/completions")
+        assert request["json"]["stream"] is True
+        assert request["json"]["model"] == "etherion-qwen3-8b"
+        assert request["json"]["temperature"] == 0.3
+        assert request["json"]["max_tokens"] == 512
+        assert request["json"]["chat_template_kwargs"]["enable_thinking"] is False
+        assert request["headers"]["Accept"] == "text/event-stream"
+
+        assert response.closed
+        assert client.closed
+
+    asyncio.run(scenario())
+
+
+def test_truncated_stream_releases_connection(monkeypatch):
+    async def scenario():
+        response = FakeStreamingResponse(['data: {"choices":[{"delta":{"content":"partial"}}]}'])
+        client = FakeStreamingClient(response)
+        monkeypatch.setattr(
+            "etherion_engine.providers.llama_cpp.httpx2.AsyncClient",
+            lambda **kwargs: client,
+        )
+        with pytest.raises(ProviderResponseError, match="closed before"):
+            async for _ in LlamaCppProvider().stream(make_context()):
+                pass
+        assert response.closed and client.closed
+
+    asyncio.run(scenario())
+
+
+def test_provider_stream_rejects_invalid_json(monkeypatch):
+    async def scenario():
+        response = FakeStreamingResponse([
+            "data: {invalid json}",
+        ])
+        client = FakeStreamingClient(response)
+
+        monkeypatch.setattr(
+            "etherion_engine.providers.llama_cpp.httpx2.AsyncClient",
+            lambda **kwargs: client,
+        )
+
+        provider = LlamaCppProvider()
+
+        with pytest.raises(ProviderResponseError, match="invalid streaming JSON"):
+            async for _ in provider.stream(make_context()):
+                pass
+
+        assert response.closed
+        assert client.closed
+
+    asyncio.run(scenario())
+
+
+def test_provider_stream_closes_connection_on_cancellation(monkeypatch):
+    async def scenario():
+        response = FakeStreamingResponse(
+            ['data: {"choices":[{"delta":{"content":"Hello"}}]}'],
+            block_after_lines=True,
+        )
+        client = FakeStreamingClient(response)
+
+        monkeypatch.setattr(
+            "etherion_engine.providers.llama_cpp.httpx2.AsyncClient",
+            lambda **kwargs: client,
+        )
+
+        provider = LlamaCppProvider()
+
+        async def consume():
+            return [
+                fragment
+                async for fragment in provider.stream(make_context())
+            ]
+
+        task = asyncio.create_task(consume())
+
+        await response.waiting.wait()
+        task.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert response.closed
+        assert client.closed
+
+    asyncio.run(scenario())
+
+
+def test_provider_stream_rejects_invalid_context():
+    async def scenario():
+        provider = LlamaCppProvider()
+
+        with pytest.raises(ValueError, match="ConversationContext"):
+            async for _ in provider.stream("invalid"):
+                pass
+
+    asyncio.run(scenario())

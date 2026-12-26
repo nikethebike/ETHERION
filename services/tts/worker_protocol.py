@@ -8,6 +8,7 @@ PROTOCOL_VERSION = 1
 
 SUPPORTED_COMMANDS = frozenset({
     "status",
+    "prepare",
     "synthesize",
     "shutdown",
 })
@@ -40,7 +41,6 @@ def parse_message(raw: str) -> dict[str, Any]:
 
     if command == "synthesize":
         text = message.get("text")
-        profile_id = message.get("profile_id")
 
         if not isinstance(text, str) or not text.strip():
             raise WorkerProtocolError(
@@ -52,6 +52,8 @@ def parse_message(raw: str) -> dict[str, Any]:
                 "Synthesis text exceeds 5000 characters."
             )
 
+    if command in {"prepare", "synthesize"}:
+        profile_id = message.get("profile_id")
         if not isinstance(profile_id, str) or not profile_id.strip():
             raise WorkerProtocolError(
                 "A valid profile_id is required."

@@ -20,7 +20,7 @@ from huggingface_hub import snapshot_download
 from huggingface_hub.constants import HF_HUB_OFFLINE
 from qwen_tts import Qwen3TTSModel
 
-from voice_profiles import load_profiles, VoiceProfileError
+from voice_profiles import VoiceProfile, VoiceProfileError, load_profiles
 
 
 DEFAULT_OUTPUT_DIR = Path(
@@ -106,15 +106,8 @@ class TTSEngine:
 
         print("Model loaded successfully.")
 
-    def generate(self, text: str, profile_id: str) -> Path:
-        text = text.strip() if isinstance(text, str) else ""
-
-        if not text:
-            raise TTSEngineError("Text must not be empty.")
-
-        if len(text) > 5000:
-            raise TTSEngineError("Text is too long. Maximum: 5000 characters.")
-
+    def prepare(self, profile_id: str) -> VoiceProfile:
+        """Load the selected model before the first sentence arrives."""
         try:
             profile = self._profiles[profile_id]
         except KeyError as exc:
@@ -135,6 +128,18 @@ class TTSEngine:
             )
 
         self.load(profile.model, dtype=dtype)
+        return profile
+
+    def generate(self, text: str, profile_id: str) -> Path:
+        text = text.strip() if isinstance(text, str) else ""
+
+        if not text:
+            raise TTSEngineError("Text must not be empty.")
+
+        if len(text) > 5000:
+            raise TTSEngineError("Text is too long. Maximum: 5000 characters.")
+
+        profile = self.prepare(profile_id)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         print(f"Voice: {profile.name} ({profile.profile_id})")

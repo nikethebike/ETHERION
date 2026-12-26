@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+
+import httpx2
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -25,6 +27,10 @@ class ProviderResponseError(ProviderError):
 
 
 class ModelProvider(Protocol):
+    def stream(self, context: ConversationContext) -> AsyncIterator[str]:
+        """Stream assistant text fragments from the model."""
+        ...
+
     async def generate(self, context: ConversationContext) -> Message:
         """Generate an assistant message from a conversation context."""
         ...
@@ -88,6 +94,126 @@ class LlamaCppProvider:
 
     async def __call__(self, context: ConversationContext) -> Message:
         return await self.generate(context)
+
+    async def stream(self, context: ConversationContext) -> AsyncIterator[str]:
+        """Stream assistant text fragments from llama.cpp using SSE."""
+        if not isinstance(context, ConversationContext):
+            raise ValueError("context must be a ConversationContext")
+
+        payload = {
+            "model": self._model,
+            "messages": [
+                {
+                    "role": message.role.value,
+                    "content": message.content,
+                }
+                for message in context.messages
+            ],
+            "temperature": self._temperature,
+            "max_tokens": self._max_tokens,
+            "stream": True,
+            "chat_template_kwargs": {
+                "enable_thinking": self._enable_thinking,
+            },
+        }
+
+        headers = {
+            "Accept": "text/event-stream",
+            "Content-Type": "application/json",
+        }
+
+        if self._api_key is not None:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+
+        try:
+            async with httpx2.AsyncClient(timeout=self._timeout) as client:
+                async with client.stream(
+                    "POST",
+                    f"{self._base_url}/v1/chat/completions",
+                    json=payload,
+                    headers=headers,
+                ) as response:
+                    try:
+                        response.raise_for_status()
+                    except httpx2.HTTPStatusError as error:
+                        await response.aread()
+                        details = response.text
+                        raise ProviderResponseError(
+                            f"Model server returned HTTP "
+                            f"{response.status_code}: {details[:1000]}"
+                        ) from error
+
+                    async for line in response.aiter_lines():
+                        if not line or not line.startswith("data:"):
+                            continue
+
+                        data = line[5:].strip()
+
+                        if data == "[DONE]":
+                            return
+
+                        try:
+                            event = json.loads(data)
+                        except json.JSONDecodeError as error:
+                            raise ProviderResponseError(
+                                "Model server returned invalid streaming JSON"
+                            ) from error
+
+                        if not isinstance(event, dict):
+                            raise ProviderResponseError(
+                                "Streaming event must be a JSON object"
+                            )
+
+                        if "error" in event:
+                            raise ProviderResponseError(
+                                f"Model server streaming error: "
+                                f"{event['error']}"
+                            )
+
+                        choices = event.get("choices")
+
+                        if not isinstance(choices, list):
+                            raise ProviderResponseError(
+                                "Streaming event does not contain choices"
+                            )
+
+                        if not choices:
+                            continue
+
+                        choice = choices[0]
+                        if not isinstance(choice, dict):
+                            raise ProviderResponseError(
+                                "Streaming event contains an invalid choice"
+                            )
+
+                        delta = choice.get("delta", {})
+                        if not isinstance(delta, dict):
+                            raise ProviderResponseError(
+                                "Streaming event contains an invalid delta"
+                            )
+
+                        content = delta.get("content")
+
+                        if content is None:
+                            continue
+
+                        if not isinstance(content, str):
+                            raise ProviderResponseError(
+                                "Streaming content must be a string"
+                            )
+
+                        if content:
+                            yield content
+
+                    raise ProviderResponseError("Model stream closed before [DONE]")
+
+        except ProviderResponseError:
+            raise
+
+        except httpx2.RequestError as error:
+            raise ProviderConnectionError(
+                f"Could not connect to model server: {error}"
+            ) from error
 
     async def generate(self, context: ConversationContext) -> Message:
         if not isinstance(context, ConversationContext):
