@@ -1,6 +1,6 @@
 import gc
 import time
-from pathlib import Path
+from tts_paths import DATA_DIR
 
 import soundfile as sf
 import torch
@@ -10,7 +10,7 @@ from tts_engine import TTSEngine
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 
-OUTPUT_DIR = Path(r"D:\ETHERION-DATA\voices\generated\benchmark")
+OUTPUT_DIR = DATA_DIR / "voices/generated/benchmark"
 
 CASES = [
     (

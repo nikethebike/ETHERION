@@ -1,11 +1,11 @@
 import gc
 import torch
 import soundfile as sf
-from pathlib import Path
+from tts_paths import DATA_DIR
 from qwen_tts import Qwen3TTSModel
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
-OUTPUT = Path(r"D:\ETHERION-DATA\voices\design\eleonora_female_03.wav")
+OUTPUT = DATA_DIR / "voices/design/eleonora_female_03.wav"
 
 TEXT = (
     "Доброе утро. Система готова к работе. "

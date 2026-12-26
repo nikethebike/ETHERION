@@ -1,3 +1,4 @@
+from dataclasses import replace
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import soundfile as sf
+import torch
 
 from tts_engine import TTSEngine, TTSEngineError
 
@@ -20,7 +22,14 @@ class TTSEngineTests(unittest.TestCase):
             [np.zeros(2400, dtype=np.float32)],
             24000,
         )
+        self.fake_model.generate_voice_clone.return_value = (
+            [np.zeros(3600, dtype=np.float32)],
+            24000,
+        )
 
+        offline = patch("tts_engine.HF_HUB_OFFLINE", False)
+        offline.start()
+        self.addCleanup(offline.stop)
         self.loader_patch = patch(
             "tts_engine.Qwen3TTSModel.from_pretrained",
             return_value=self.fake_model,
@@ -43,6 +52,19 @@ class TTSEngineTests(unittest.TestCase):
 
         self.engine = TTSEngine(output_dir=self.output_dir)
 
+        self.reference = self.output_dir / "reference.wav.fixture"
+        self.reference.touch()
+        self.engine._profiles["etherion_clone_01"] = replace(
+            self.engine._profiles["etherion_clone_01"], audio_path=self.reference
+        )
+
+    def test_missing_clone_reference_does_not_block_design(self):
+        self.reference.unlink()
+        with self.assertRaisesRegex(TTSEngineError, "Missing voice clone reference"):
+            self.engine.generate("Test", "etherion_clone_01")
+        self.mock_loader.assert_not_called()
+        self.engine.generate("Test", "etherion_male_02")
+
     def tearDown(self):
         self.temp_dir.cleanup()
 
@@ -59,7 +81,85 @@ class TTSEngineTests(unittest.TestCase):
         self.assertEqual(audio_info.samplerate, 24000)
         self.assertEqual(audio_info.channels, 1)
 
-    def test_model_is_loaded_only_once(self):
+    @patch("tts_engine.HF_HUB_OFFLINE", True)
+    @patch("tts_engine.snapshot_download", return_value="cached-model")
+    def test_offline_load_forbids_tokenizer_download(self, snapshot):
+        self.engine.load("test-model")
+        snapshot.assert_called_once_with(repo_id="test-model", local_files_only=True)
+        self.assertEqual(self.mock_loader.call_args.args[0], "cached-model")
+        self.assertTrue(self.mock_loader.call_args.kwargs["local_files_only"])
+
+    def test_voice_design_uses_fp16(self):
+        self.engine.generate(
+            "Тест VoiceDesign.",
+            "etherion_male_02",
+        )
+
+        self.assertEqual(
+            self.mock_loader.call_args.kwargs["dtype"],
+            torch.float16,
+        )
+        self.fake_model.generate_voice_design.assert_called_once()
+
+    def test_voice_clone_uses_fp32(self):
+        self.engine.generate(
+            "Тест клонирования.",
+            "etherion_clone_01",
+        )
+
+        self.assertEqual(
+            self.mock_loader.call_args.kwargs["dtype"],
+            torch.float32,
+        )
+        self.fake_model.generate_voice_clone.assert_called_once()
+
+    def test_voice_clone_passes_reference_audio_and_transcript(self):
+        profile = self.engine._profiles["etherion_clone_01"]
+
+        self.engine.generate(
+            "Проверка клонированного голоса.",
+            "etherion_clone_01",
+        )
+
+        self.fake_model.generate_voice_clone.assert_called_once_with(
+            text="Проверка клонированного голоса.",
+            language=profile.language,
+            ref_audio=str(profile.audio_path),
+            ref_text=profile.sample_text,
+        )
+
+    def test_voice_clone_rejects_abnormally_long_audio(self):
+        self.fake_model.generate_voice_clone.return_value = (
+            [np.zeros(24000 * 60, dtype=np.float32)],
+            24000,
+        )
+
+        with self.assertRaisesRegex(
+            TTSEngineError,
+            "abnormally long audio",
+        ):
+            self.engine.generate(
+                "Привет.",
+                "etherion_clone_01",
+            )
+
+        generated_files = list(self.output_dir.glob("*.wav"))
+        self.assertEqual(generated_files, [])
+
+    def test_voice_clone_creates_valid_wav(self):
+        output = self.engine.generate(
+            "Тест клонированного WAV.",
+            "etherion_clone_01",
+        )
+
+        self.assertTrue(output.is_file())
+        self.assertGreater(output.stat().st_size, 44)
+
+        audio_info = sf.info(output)
+        self.assertEqual(audio_info.samplerate, 24000)
+        self.assertEqual(audio_info.channels, 1)
+
+    def test_model_is_loaded_only_once_for_voice_design_profiles(self):
         self.engine.generate(
             "Первая фраза.",
             "etherion_male_02",
@@ -73,6 +173,39 @@ class TTSEngineTests(unittest.TestCase):
         self.assertEqual(
             self.fake_model.generate_voice_design.call_count,
             2,
+        )
+
+    def test_switching_generation_methods_reloads_model(self):
+        self.engine.generate(
+            "Голос по описанию.",
+            "etherion_male_02",
+        )
+        self.engine.generate(
+            "Клонированный голос.",
+            "etherion_clone_01",
+        )
+
+        self.assertEqual(self.mock_loader.call_count, 2)
+
+        first_call = self.mock_loader.call_args_list[0]
+        second_call = self.mock_loader.call_args_list[1]
+
+        self.assertEqual(
+            first_call.kwargs["dtype"],
+            torch.float16,
+        )
+        self.assertEqual(
+            second_call.kwargs["dtype"],
+            torch.float32,
+        )
+
+        self.assertEqual(
+            self.fake_model.generate_voice_design.call_count,
+            1,
+        )
+        self.assertEqual(
+            self.fake_model.generate_voice_clone.call_count,
+            1,
         )
 
     def test_empty_text_is_rejected(self):
@@ -104,6 +237,8 @@ class TTSEngineTests(unittest.TestCase):
         self.engine.close()
 
         self.assertFalse(self.engine.loaded)
+        self.assertIsNone(self.engine._model_id)
+        self.assertIsNone(self.engine._model_dtype)
         self.mock_empty_cache.assert_called_once()
 
     def test_cuda_unavailable_is_reported(self):

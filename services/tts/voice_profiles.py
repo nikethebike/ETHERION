@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from tts_paths import DATA_DIR
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -59,11 +60,12 @@ def _load_profile_file(path: Path) -> VoiceProfile:
     audio_path = Path(data["audio_path"])
 
     if not audio_path.is_absolute():
-        audio_path = PROJECT_DIR / audio_path
+        audio_path = DATA_DIR / audio_path
 
     audio_path = audio_path.resolve()
 
-    if not audio_path.is_file():
+    # Built-in profiles can be listed before optional user audio is installed.
+    if path.parent != DEFAULT_PROFILES_DIR and not audio_path.is_file():
         raise VoiceProfileError(
             f"Audio file not found for '{data['profile_id']}': {audio_path}"
         )

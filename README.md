@@ -8,7 +8,7 @@ The long-term goal is to build a unified personal AI system that runs on user-co
 
 > **Project status: Early development**
 >
-> The project is under active development. Core infrastructure and the initial language-model training pipeline are being built. Voice, desktop, and agent capabilities are planned and not yet implemented.
+> The project is under active development. Core infrastructure and the initial language-model training pipeline are being built. Audio capture, VAD and local speech synthesis are implemented. Full voice conversations, desktop and agent capabilities are in development or planned.
 
 ## Core principles
 
@@ -40,7 +40,7 @@ The Transformer is currently a randomly initialized prototype. It is not yet a t
 | Core Engine | Conversation orchestration | Planned |
 | Language Model | Custom LLM and inference | Prototype |
 | Memory | Persistent memory and retrieval | Planned |
-| Voice Engine | Local ASR, VAD and neural TTS | Planned |
+| Voice Engine | Local ASR, VAD and neural TTS | VAD and TTS implemented, ASR planned |
 | Desktop | Native desktop application | Planned |
 | Agent Platform | Planning and controlled tools | Planned |
 | Security | Permissions, device trust and audit | Planned |
@@ -59,6 +59,8 @@ The Transformer is currently a randomly initialized prototype. It is not yet a t
 Technologies listed for planned components are architectural choices, not claims of completed implementation.
 
 ## Voice direction
+
+See [Qwen3-TTS setup and verification](services/tts/README.md) for the bundled speech worker, voice profiles and local data settings.
 
 ETHERION is designed for Russian and English as its primary languages.
 

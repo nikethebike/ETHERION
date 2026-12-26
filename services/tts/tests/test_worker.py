@@ -50,6 +50,13 @@ class TTSWorkerTests(unittest.TestCase):
 
         self.worker = TTSWorker()
 
+    def test_status_excludes_clone_without_sample(self):
+        self.worker.profiles["clone"] = Mock(
+            generation_method="voice_clone", audio_path=Path(self.temp_dir.name) / "missing.wav"
+        )
+        result = self.worker.handle({"command": "status"})
+        self.assertNotIn("clone", result["data"]["available_profiles"])
+
     def test_status_returns_profiles_and_model_state(self):
         response = self.worker.handle({
             "command": "status",

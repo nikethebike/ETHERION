@@ -35,7 +35,10 @@ class TTSWorker:
                 data={
                     "worker": "ready",
                     "model_loaded": self.engine.loaded,
-                    "available_profiles": sorted(self.profiles),
+                    "available_profiles": sorted(
+                        key for key, profile in self.profiles.items()
+                        if profile.generation_method != "voice_clone" or profile.audio_path.is_file()
+                    ),
                 },
             )
 

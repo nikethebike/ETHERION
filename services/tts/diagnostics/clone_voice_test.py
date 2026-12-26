@@ -1,15 +1,15 @@
 import gc
 import subprocess
-from pathlib import Path
+from tts_paths import DATA_DIR
 
 import torch
 import soundfile as sf
 import imageio_ffmpeg
 from qwen_tts import Qwen3TTSModel
 
-SOURCE = Path(r"D:\ETHERION-DATA\voices\sourse\sample.wav")
-PREPARED = Path(r"D:\ETHERION-DATA\voices\sourse\sample_24k.wav")
-OUTPUT = Path(r"D:\ETHERION-DATA\voices\cloned\etherion_clone_test.wav")
+SOURCE = DATA_DIR / "voices/sourse/sample.wav"
+PREPARED = DATA_DIR / "voices/sourse/sample_24k.wav"
+OUTPUT = DATA_DIR / "voices/cloned/etherion_clone_test.wav"
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 

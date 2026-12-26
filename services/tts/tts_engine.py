@@ -7,8 +7,17 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tts_paths import DATA_DIR
+
+# Hugging Face reads its cache location when qwen_tts is imported.
+local_cache = DATA_DIR / "models" / "huggingface"
+if local_cache.is_dir():
+    os.environ.setdefault("HF_HOME", str(local_cache))
+
 import soundfile as sf
 import torch
+from huggingface_hub import snapshot_download
+from huggingface_hub.constants import HF_HUB_OFFLINE
 from qwen_tts import Qwen3TTSModel
 
 from voice_profiles import load_profiles, VoiceProfileError
@@ -17,9 +26,15 @@ from voice_profiles import load_profiles, VoiceProfileError
 DEFAULT_OUTPUT_DIR = Path(
     os.environ.get(
         "ETHERION_TTS_OUTPUT_DIR",
-        r"D:\ETHERION-DATA\voices\generated",
+        DATA_DIR / "voices" / "generated",
     )
 )
+
+VOICE_DESIGN = "voice_design"
+VOICE_CLONE = "voice_clone"
+
+MIN_CLONE_AUDIO_SECONDS = 15.0
+MAX_CLONE_SECONDS_PER_CHARACTER = 0.5
 
 
 class TTSEngineError(RuntimeError):
@@ -36,14 +51,23 @@ class TTSEngine:
         self.device_map = device_map
         self._model: Qwen3TTSModel | None = None
         self._model_id: str | None = None
+        self._model_dtype: torch.dtype | None = None
         self._profiles = load_profiles()
 
     @property
     def loaded(self) -> bool:
         return self._model is not None
 
-    def load(self, model_id: str) -> None:
-        if self._model is not None and self._model_id == model_id:
+    def load(
+        self,
+        model_id: str,
+        dtype: torch.dtype = torch.float16,
+    ) -> None:
+        if (
+            self._model is not None
+            and self._model_id == model_id
+            and self._model_dtype == dtype
+        ):
             return
 
         if not torch.cuda.is_available() and self.device_map.startswith("cuda"):
@@ -54,20 +78,28 @@ class TTSEngine:
         if self._model is not None:
             self.close()
 
-        print(f"Loading VoiceDesign model: {model_id}")
+        print(f"Loading TTS model: {model_id}")
         print(f"Device: {self.device_map}")
+        print(f"Dtype: {dtype}")
 
         try:
+            # Qwen also loads a processor that can query the Hub by model ID.
+            source = model_id
+            if HF_HUB_OFFLINE and not Path(model_id).is_dir():
+                source = snapshot_download(repo_id=model_id, local_files_only=True)
             self._model = Qwen3TTSModel.from_pretrained(
-                model_id,
+                source,
                 device_map=self.device_map,
-                dtype=torch.float16,
+                local_files_only=HF_HUB_OFFLINE,
+                dtype=dtype,
                 attn_implementation="sdpa",
             )
             self._model_id = model_id
+            self._model_dtype = dtype
         except Exception as exc:
             self._model = None
             self._model_id = None
+            self._model_dtype = None
             raise TTSEngineError(
                 f"Could not load model '{model_id}': {exc}"
             ) from exc
@@ -91,19 +123,39 @@ class TTSEngine:
                 f"Unknown profile '{profile_id}'. Available: {available}"
             ) from exc
 
-        self.load(profile.model)
+        if profile.generation_method == VOICE_DESIGN:
+            dtype = torch.float16
+        elif profile.generation_method == VOICE_CLONE:
+            if not profile.audio_path.is_file():
+                raise TTSEngineError(f"Missing voice clone reference: {profile.audio_path}")
+            dtype = torch.float32
+        else:
+            raise TTSEngineError(
+                f"Unsupported generation method: {profile.generation_method}"
+            )
+
+        self.load(profile.model, dtype=dtype)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         print(f"Voice: {profile.name} ({profile.profile_id})")
+        print(f"Generation method: {profile.generation_method}")
         print("Generating speech...")
 
         try:
             with torch.inference_mode():
-                wavs, sample_rate = self._model.generate_voice_design(
-                    text=text,
-                    instruct=profile.voice_description,
-                    language=profile.language,
-                )
+                if profile.generation_method == VOICE_DESIGN:
+                    wavs, sample_rate = self._model.generate_voice_design(
+                        text=text,
+                        instruct=profile.voice_description,
+                        language=profile.language,
+                    )
+                else:
+                    wavs, sample_rate = self._model.generate_voice_clone(
+                        text=text,
+                        language=profile.language,
+                        ref_audio=str(profile.audio_path),
+                        ref_text=profile.sample_text,
+                    )
 
             if not wavs or len(wavs[0]) == 0:
                 raise TTSEngineError("The model returned empty audio.")
@@ -112,6 +164,21 @@ class TTSEngine:
                 raise TTSEngineError(
                     f"Invalid sample rate returned by model: {sample_rate}"
                 )
+
+            if profile.generation_method == VOICE_CLONE:
+                audio_duration = len(wavs[0]) / sample_rate
+
+                max_allowed_duration = max(
+                    MIN_CLONE_AUDIO_SECONDS,
+                    len(text) * MAX_CLONE_SECONDS_PER_CHARACTER,
+                )
+
+                if audio_duration > max_allowed_duration:
+                    raise TTSEngineError(
+                        "Voice Clone generated an abnormally long audio: "
+                        f"{audio_duration:.2f} seconds. "
+                        f"Maximum allowed: {max_allowed_duration:.2f} seconds."
+                    )
 
             timestamp = datetime.now(timezone.utc).strftime(
                 "%Y%m%dT%H%M%S_%fZ"
@@ -142,7 +209,9 @@ class TTSEngine:
         if self._model is not None:
             del self._model
             self._model = None
-            self._model_id = None
+
+        self._model_id = None
+        self._model_dtype = None
 
         gc.collect()
 
@@ -160,7 +229,7 @@ class TTSEngine:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="ETHERION local VoiceDesign TTS engine"
+        description="ETHERION local TTS engine"
     )
     parser.add_argument(
         "--profile",

@@ -1,9 +1,9 @@
 import torch
 import soundfile as sf
-from pathlib import Path
+from tts_paths import DATA_DIR
 from qwen_tts import Qwen3TTSModel
 
-output = Path(r"D:\ETHERION-DATA\voices\design\etherion_male_02.wav")
+output = DATA_DIR / "voices/design/etherion_male_02.wav"
 
 text = (
     "Доброе утро. Я Эфирион. "

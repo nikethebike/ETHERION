@@ -1,12 +1,10 @@
 import gc
 import torch
 import soundfile as sf
-from pathlib import Path
+from tts_paths import DATA_DIR
 from qwen_tts import Qwen3TTSModel
 
-output = Path(
-    r"D:\ETHERION-DATA\voices\design\eleonora_female_01.wav"
-)
+output = DATA_DIR / "voices/design/eleonora_female_01.wav"
 output.parent.mkdir(parents=True, exist_ok=True)
 
 text = (

@@ -1,0 +1,12 @@
+{
+  "profile_id": "etherion_clone_01",
+  "name": "ETHERION (Cloned)",
+  "role": "primary_assistant_clone",
+  "language": "Russian",
+  "gender": "male",
+  "model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+  "generation_method": "voice_clone",
+  "audio_path": "voices/sourse/sample_24k.wav",
+  "sample_text": "Антон Ванко был Советским Физиком бежавшим в сша в 1963 году, однако, уже в 67-ом году он был обвинён в шпионаже и депортирован",
+  "voice_description": "Reference audio and transcription define the cloned voice. This field is not used by voice_clone."
+}

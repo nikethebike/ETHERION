@@ -62,30 +62,22 @@ class TTSWorkerConfig:
 
     @classmethod
     def from_environment(cls) -> TTSWorkerConfig:
-        python_executable = os.getenv("ETHERION_TTS_PYTHON")
-        worker_script = os.getenv("ETHERION_TTS_WORKER")
-
-        if not python_executable:
-            raise TTSWorkerConfigError(
-                "ETHERION_TTS_PYTHON environment variable is not set."
-            )
-
-        if not worker_script:
-            raise TTSWorkerConfigError(
-                "ETHERION_TTS_WORKER environment variable is not set."
-            )
+        service = Path(__file__).resolve().parents[2] / "tts"
+        interpreter = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+        python_executable = os.getenv("ETHERION_TTS_PYTHON") or service / ".venv" / interpreter
+        worker_script = os.getenv("ETHERION_TTS_WORKER") or service / "worker.py"
 
         return cls(
-            python_executable=Path(python_executable).expanduser(),
-            worker_script=Path(worker_script).expanduser(),
+            python_executable=Path(python_executable).expanduser().absolute(),
+            worker_script=Path(worker_script).expanduser().absolute(),
         )
 
 
 class QwenTTSWorkerClient:
     """Manage a persistent Qwen TTS worker over newline-delimited JSON."""
 
-    def __init__(self, config: TTSWorkerConfig) -> None:
-        self._config = config
+    def __init__(self, config: TTSWorkerConfig | None = None) -> None:
+        self._config = config or TTSWorkerConfig.from_environment()
         self._process: asyncio.subprocess.Process | None = None
         self._stderr_task: asyncio.Task[None] | None = None
         self._stderr_lines: deque[str] = deque(maxlen=50)
@@ -202,6 +194,7 @@ class QwenTTSWorkerClient:
                 str(python_executable),
                 str(worker_script),
                 cwd=str(worker_script.parent),
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,

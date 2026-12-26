@@ -1,5 +1,5 @@
 import time
-from pathlib import Path
+from tts_paths import DATA_DIR
 
 import soundfile as sf
 import torch
@@ -7,7 +7,7 @@ import torch
 from tts_engine import TTSEngine
 
 
-OUTPUT_DIR = Path(r"D:\ETHERION-DATA\voices\generated\optimization")
+OUTPUT_DIR = DATA_DIR / "voices/generated/optimization"
 
 TEXT = (
     "Доброе утро. Я Эфирион. Все системы работают штатно. "

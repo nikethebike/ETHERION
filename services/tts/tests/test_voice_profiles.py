@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from voice_profiles import (
@@ -12,25 +13,60 @@ from voice_profiles import (
 
 class VoiceProfilesTests(unittest.TestCase):
 
-    def test_loads_both_selected_profiles(self):
+    def test_loads_all_selected_profiles(self):
         profiles = load_profiles()
 
-        self.assertEqual(len(profiles), 2)
+        self.assertEqual(len(profiles), 3)
         self.assertIn("etherion_male_02", profiles)
         self.assertIn("eleonora_female_02", profiles)
+        self.assertIn("etherion_clone_01", profiles)
 
-    def test_selected_audio_files_exist(self):
-        profiles = load_profiles()
-
-        for profile in profiles.values():
-            with self.subTest(profile=profile.profile_id):
-                self.assertTrue(profile.audio_path.is_file())
+    def test_profile_paths_use_configured_data_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            with patch("voice_profiles.DATA_DIR", root):
+                profiles = load_profiles()
+            for profile in profiles.values():
+                with self.subTest(profile=profile.profile_id):
+                    self.assertTrue(profile.audio_path.is_relative_to(root / "voices"))
 
     def test_get_profile_returns_correct_profile(self):
         profile = get_profile("eleonora_female_02")
 
         self.assertEqual(profile.name, "Элеонора")
         self.assertEqual(profile.gender, "female")
+
+    def test_clone_profile_has_correct_configuration(self):
+        profile = get_profile("etherion_clone_01")
+
+        self.assertEqual(profile.generation_method, "voice_clone")
+        self.assertEqual(
+            profile.model,
+            "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+        )
+        self.assertEqual(profile.language, "Russian")
+        self.assertEqual(
+            profile.sample_text,
+            "Антон Ванко был Советским Физиком бежавшим в сша в 1963 году, "
+            "однако, уже в 67-ом году он был обвинён в шпионаже и депортирован",
+        )
+
+    def test_voice_design_profiles_remain_unchanged(self):
+        profiles = load_profiles()
+
+        for profile_id in (
+            "etherion_male_02",
+            "eleonora_female_02",
+        ):
+            with self.subTest(profile=profile_id):
+                self.assertEqual(
+                    profiles[profile_id].generation_method,
+                    "voice_design",
+                )
+                self.assertEqual(
+                    profiles[profile_id].model,
+                    "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+                )
 
     def test_unknown_profile_raises_error(self):
         with self.assertRaises(VoiceProfileError):

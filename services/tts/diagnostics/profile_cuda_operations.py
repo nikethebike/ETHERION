@@ -1,5 +1,5 @@
 import time
-from pathlib import Path
+from tts_paths import DATA_DIR
 
 import torch
 from torch.profiler import profile, ProfilerActivity
@@ -10,7 +10,7 @@ from tts_engine import TTSEngine
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 TEXT = "Доброе утро. Я Эфирион. Все системы работают штатно."
 
-TRACE_DIR = Path(r"D:\ETHERION-DATA\benchmarks")
+TRACE_DIR = DATA_DIR / "benchmarks"
 TRACE_DIR.mkdir(parents=True, exist_ok=True)
 
 TRACE_PATH = TRACE_DIR / "etherion_tts_trace.json"

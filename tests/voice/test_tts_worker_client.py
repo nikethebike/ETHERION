@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +16,22 @@ from services.voice.src.tts_worker_client import (
     TTSWorkerProtocolError,
     TTSWorkerStartError,
 )
+
+
+class BundledWorkerTests(unittest.TestCase):
+    @patch.dict(os.environ, {}, clear=True)
+    def test_default_worker_is_inside_repository(self):
+        config = TTSWorkerConfig.from_environment()
+        service = Path(__file__).resolve().parents[2] / "services" / "tts"
+        self.assertEqual(config.worker_script, service / "worker.py")
+        self.assertTrue(config.worker_script.is_file())
+        self.assertTrue(config.python_executable.is_relative_to(service / ".venv"))
+
+    @patch.dict(os.environ, {"ETHERION_TTS_WORKER": "custom.py", "ETHERION_TTS_PYTHON": "python"})
+    def test_environment_overrides_bundled_paths(self):
+        config = TTSWorkerConfig.from_environment()
+        self.assertEqual(config.worker_script, Path.cwd() / "custom.py")
+        self.assertEqual(config.python_executable, Path.cwd() / "python")
 
 
 FAKE_WORKER_TEMPLATE = r'''

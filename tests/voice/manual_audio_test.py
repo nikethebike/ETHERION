@@ -24,4 +24,5 @@ async def main():
     print(f"PCM size: {len(audio.data):,} bytes")
     print(f"Peak amplitude: {max(abs(int.from_bytes(audio.data[i:i+2], 'little', signed=True)) for i in range(0, len(audio.data), 2))}")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
