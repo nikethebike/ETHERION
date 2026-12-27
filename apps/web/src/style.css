@@ -109,7 +109,15 @@ textarea {resize:none;field-sizing:content;max-height:160px;padding:8px 0}
   .feed {padding:22px 18px}
   form {padding:0 16px 18px}
 }
+@media(min-width:621px) and (max-width:900px){
+  nav button{padding:7px 9px;font-size:11px}
+  .brand{font-size:15px}
+  .micro{font-size:10px}
+}
 @media(max-width:620px){
+  .chat header{flex-wrap:wrap;padding-block:10px}
+  .chat nav{width:100%}
+  .chat nav button{flex:1}
   .shell:not(.chat) header {display:grid;grid-template-columns:1fr auto;gap:14px;padding:14px 16px}
   .tools {grid-column:2;grid-row:1}
   .shell:not(.chat) nav {grid-column:span 2}

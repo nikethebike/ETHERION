@@ -2,6 +2,8 @@
 
 ## В разработке · `main`
 
+- В HNDS добавлена «Орбита» с голосовым открытием, локальной картой Земли, расчётом орбит станций, землетрясениями за сутки и региональным слоем авиации.
+
 [Изменения после v0.1.0-alpha.1](https://github.com/nikethebike/ETHERION/compare/v0.1.0-alpha.1...main) · [Голосовой диалог в коммите 4c13f34](https://github.com/nikethebike/ETHERION/commit/4c13f34a1d831dd0fdfc0cad114bd44d23ac0bc0)
 
 ### Логотипы

@@ -16,6 +16,7 @@ from services.tts.tts_paths import DATA_DIR
 from .asr import NoSpeech, RussianRecognizer
 from .dialogue import Dialogue
 from .listener import command
+from .orbit import orbit_handler
 from .research import Results, collect, local_show, topic
 from .tts_synthesizer import DEFAULT_PROFILE_ID
 from .tts_worker_client import QwenTTSWorkerClient
@@ -36,7 +37,10 @@ async def local(request, handler):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'"
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; "
+        "img-src 'self' data: blob: https://services.arcgisonline.com; "
+        "connect-src 'self' blob: https://services.arcgisonline.com https://terrain.reearth.land; "
+        "worker-src 'self' blob:; frame-ancestors 'none'"
     )
     return response
 
@@ -158,6 +162,7 @@ def create_app():
 
     app.on_cleanup.append(cleanup)
     app.router.add_get("/api/status", status)
+    app.router.add_get("/api/orbit/{layer}", orbit_handler())
     app.router.add_post("/api/chat", chat)
     app.router.add_post("/api/asr", transcribe)
     app.router.add_post("/api/tts", speech)

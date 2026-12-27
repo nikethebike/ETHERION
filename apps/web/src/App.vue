@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowUp, Menu, MessageSquare, Mic, Plus, Search, Square, Trash2, X, AudioLines, Volume2 } from '@lucide/vue'
 import Core from './Core.vue'
 import AssistantMark from './AssistantMark.vue'
@@ -36,7 +36,12 @@ const active = ref(chats.value[0].id)
 const thread = computed(()=>chats.value.find(c=>c.id === active.value)!)
 const messages = computed(()=>thread.value.messages)
 const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый разговор'
+const Orbit = defineAsyncComponent(()=>import('./Orbit.vue'))
+const orbit = ref(location.hash === '#orbit')
 const voice = ref(location.hash !== '#chat')
+function orbitCommand(text:string) {
+  return /^(?:(?:марк|эфирион)[, ]+)?(?:открой|покажи|включи|запусти) (?:мне )?(?:режим )?(?:орбит[ау]|глобус|карту мира)[.!?]*$/i.test(text.trim())
+}
 const menu = ref(false)
 const query = ref('')
 const draft = ref('')
@@ -100,14 +105,23 @@ async function status() {
   } catch { gpu.value={used:null,total:null} }
 }
 onMounted(()=>{
-  window.addEventListener('hashchange',()=>{ voice.value=location.hash!=='#chat'; menu.value=false; scroll() })
+  window.addEventListener('hashchange',()=>{
+    orbit.value=location.hash==='#orbit'
+    voice.value=location.hash!=='#chat'
+    menu.value=false
+    scroll()
+  })
   window.addEventListener('keydown',e=>{
     if(closing.value) return
     if(brief.value) {
       if(e.key==='Escape') closeBrief()
       return
     }
-    if(e.key==='Escape') { menu.value=false; if(busy.value) stop() }
+    if(e.key==='Escape') {
+      menu.value=false
+      if(busy.value) stop()
+      else if(orbit.value) navigate('voice')
+    }
     if(e.ctrlKey && e.code==='Space' && !e.repeat) { e.preventDefault(); mic() }
   })
   status()
@@ -210,6 +224,11 @@ async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
   } finally { if(controller?.signal===signal) { player=undefined; meter=undefined } }
 }
 async function ask(text:string, aloud:boolean) {
+  if(orbitCommand(text)) {
+    draft.value=''
+    navigate('orbit')
+    return
+  }
   const signal=controller!.signal
   const history=messages.value.filter(m=>!m.brief).slice(-10).map(({role,text})=>({role,text}))
   const chat=thread.value
@@ -264,7 +283,7 @@ async function mic() {
       const response=await request('asr',samples,'Распознавание')
       const {text,projection}=await response.json()
       signal.throwIfAborted()
-      if(aloud || (projection && search.value && !draft.value.trim())) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (orbitCommand(text) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -324,15 +343,17 @@ async function attach() {
           <button v-if="messages.length" class="quiet" title="Удалить разговор" :disabled="busy||opening" @click="remove"><Trash2/></button>
         </template>
         <nav>
-          <button :aria-pressed="voice" @click="navigate('voice')">Голос</button>
+          <button :aria-pressed="voice && !orbit" @click="navigate('voice')">Голос</button>
           <button :aria-pressed="!voice" @click="navigate('chat')">Чат</button>
+          <button :aria-pressed="orbit" @click="navigate('orbit')">Орбита</button>
         </nav>
         <div class="tools" v-if="voice">
           <span>{{search?'Поиск · Сеть':'Поиск · Выкл'}}</span>
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <div v-if="voice" class="dashboard">
+      <Orbit v-if="orbit" v-model:online="search"/>
+      <div v-else-if="voice" class="dashboard">
         <section class="metrics">
           <div>Система</div><b>Локальная модель</b>
           <label class="online"><input type="checkbox" v-model="search"/>Поиск в интернете</label>

@@ -1,6 +1,8 @@
 # ETHERION
 
-[HNDS web interface](docs/development/web.md) · Voice, chat and browser history
+[HNDS web interface](docs/development/web.md) · Voice, chat and Orbit
+
+Open Orbit with “Марк, открой глобус”. CesiumJS uses local Natural Earth II textures offline. With online search enabled, the browser requests imagery from Esri and terrain from Re:Earth for the visible area. The local server fetches station orbits from CelesTrak and earthquake data from USGS. Enabling aircraft sends the selected map center to ADSB.lol.
 
 **A local voice assistant for Windows.** Speak in Russian or type a question. ETHERION streams the reply from llama.cpp, speaks it with Qwen3-TTS and remembers recent turns during the session.
 
