@@ -1,12 +1,16 @@
 # ETHERION
 
-**A local AI assistant for Windows that speaks streamed replies.**
+**A local voice assistant for Windows.** Speak in Russian or type a question. ETHERION streams the reply from llama.cpp, speaks it with Qwen3-TTS and remembers recent turns during the session.
 
-[Русский](README.md) · [Release notes](CHANGELOG.md) · [Tasks](TODO.md) · [Usage rights](LICENSE)
+[Русский](README.md) · [Change log](CHANGELOG.md) · [Tasks](TODO.md) · [Roadmap](docs/development/roadmap.md) · [Usage rights](LICENSE)
 
-**v0.1.0-alpha.1** is a developer preview. Type a question and watch llama.cpp stream the answer. ETHERION queues complete sentences for Qwen3-TTS and plays mono 16 kHz audio in order. With a warm worker, playback can start while text is still arriving. Short replies may finish generating first, and slow synthesis can cause pauses.
+This guide covers **`main`**. The latest tag, [v0.1.0-alpha.1](https://github.com/nikethebike/ETHERION/tree/v0.1.0-alpha.1), accepts typed questions. Microphone conversations are available on `main`.
 
-The core includes context management, token budgets, events and SQLite conversation storage. The CLI keeps recent turns in memory until exit. Use `--push-to-talk` to record one question per Enter keypress or `--listen` for hands-free activation. Optional local Russian speech recognition supports “Эфирион” and “Марк” at the start of an utterance. After each spoken reply you have eight seconds to start a follow-up without the wake phrase. Say “Спасибо, достаточно” to return to standby. See the [microphone setup](README.md#4-включите-голосовой-ввод-по-желанию). Add `--barge-in` to `--listen` to interrupt replies with a wake phrase. Playback-reference echo suppression is experimental. The microphone stays open during playback, so use headphones. Web and desktop clients are planned.
+## What works
+
+- Local Russian recognition with EnergyVAD and Zipformer on CPU. Wake phrases are “Эфирион” and “Марк”.
+- Four speech profiles, optional interruption and experimental echo suppression. VoiceDesign can start playback while a phrase is being synthesized. Cloned voices send audio after the phrase is complete.
+- The CLI retains up to six complete turns within an 800-byte UTF-8 budget in memory. The core includes a separate SQLite store. Cross-session memory, web and Windows desktop clients are planned.
 
 The training workspace includes data preparation, BPE tokenizer training, an experimental decoder-only Transformer and checkpoint recovery. The demo uses external model weights.
 
@@ -23,7 +27,54 @@ uv pip install --python .venv/Scripts/python.exe ./packages/contracts ./services
 .\.venv\Scripts\python.exe -m services.voice.src.check_tts
 ```
 
-The default voice `etherion_clone_02` requires `voices/cloned/etherion_clone_test.wav` under ETHERION-DATA. The recording stays local. To run without it, explicitly choose `--profile etherion_male_02`. Follow the [speech setup guide](services/tts/README.md) to start the model server, select a voice and run the CLI. The first synthesis may download weights. To require cached models, set `$env:HF_HUB_OFFLINE = "1"`.
+The status check lists available voices without playing audio. The first synthesis may download weights. To require cached models, set `$env:HF_HUB_OFFLINE = "1"`.
+
+### Ask a question
+
+Start the local server with the path to your GGUF file. This example leaves GPU memory available for TTS.
+
+```powershell
+llama-server -m "D:\AI\Models\Qwen3-8B\Qwen3-8B-Q4_K_M.gguf" --alias etherion-qwen3-8b -ngl 0 -c 2048 --host 127.0.0.1 --port 8080
+```
+
+In a second PowerShell window at the repository root, try a voice that needs no personal recording.
+
+```powershell
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --profile etherion_male_02 "Почему звёзды мерцают?"
+```
+
+Omit the question for interactive text input. Enter `/clear` to clear history or `/exit` to quit. The default profile `etherion_clone_02` requires `voices/cloned/etherion_clone_test.wav` under ETHERION-DATA. The recording stays local. See the [speech setup guide](services/tts/README.md).
+
+### Check the microphone
+
+The check only needs the main Python environment. Install the recognizer and download the Russian model once.
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe -r services/voice/requirements-asr.txt
+.\.venv\Scripts\python.exe -m services.voice.src.setup_asr
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --check-wake
+```
+
+Say “Марк” and look for a printed acknowledgement. Press `Ctrl+C` to exit.
+
+### Talk to ETHERION
+
+With the model server and TTS ready, choose one command. Add `--profile etherion_male_02` if you do not have the default voice recording.
+
+```powershell
+# Wake phrase
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --listen --stream-audio
+
+# Wake phrase with interruption
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --listen --barge-in --stream-audio
+
+# Press Enter to record a single question
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --push-to-talk --stream-audio
+```
+
+In `--listen` mode, say “Марк, объясни радугу”. Start a follow-up within eight seconds of each reply without repeating the name. Background speech can also be accepted during this window. Say “Спасибо, достаточно” to return to standby or “Марк, начни новый диалог” to clear the conversation.
+
+Standby keeps listening for wake phrases. With `--barge-in` the microphone also stays open during playback. Say “Марк, остановись” to interrupt. Use headphones while echo suppression is experimental. Press `Ctrl+C` to exit.
 
 ## Project resources
 

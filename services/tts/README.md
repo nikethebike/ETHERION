@@ -11,10 +11,10 @@ Install uv and use a CUDA-capable NVIDIA GPU for synthesis. From the repository 
 ```powershell
 .\scripts\powershell\setup-tts.ps1
 .\.venv\Scripts\python.exe -m services.voice.src.check_tts
-.\.venv\Scripts\python.exe -m services.voice.src.check_tts --text "Hello from ETHERION"
+.\.venv\Scripts\python.exe -m services.voice.src.check_tts --profile etherion_male_02 --text "Проверка синтеза речи."
 ```
 
-The script builds services/tts/.venv with CPython 3.12.13 and the pinned Windows CUDA 12.6 dependencies. The two checks use the main project interpreter. The first requests worker status. The second runs the default voice through the worker and verifies a mono 16 kHz PCM16 WAV without playback. The model loads on the first synthesis request. Qwen may download weights from Hugging Face on first use. Set HF_HUB_OFFLINE=1 to require cached weights.
+The script builds services/tts/.venv with CPython 3.12.13 and the pinned Windows CUDA 12.6 dependencies. The two checks use the main project interpreter. The first requests worker status. The second uses VoiceDesign without a personal recording and verifies a mono 16 kHz PCM16 WAV without playback. The model loads on the first synthesis request. Qwen may download weights from Hugging Face on first use. Set HF_HUB_OFFLINE=1 to require cached weights.
 
 ## Speak a streamed reply
 
@@ -28,10 +28,10 @@ With cached TTS weights, run the following in a second terminal at the repositor
 
 ```powershell
 $env:HF_HUB_OFFLINE = "1"
-.\.venv\Scripts\python.exe -m services.voice.src.stream_reply "Describe the night sky in three sentences."
+.\.venv\Scripts\python.exe -m services.voice.src.stream_reply --profile etherion_male_02 "Почему звёзды мерцают?"
 ```
 
-Omit the prompt to keep the worker loaded for multiple independent questions. Enter /exit or a blank line to finish. The CLI does not persist conversation history.
+Omit the prompt for a conversation with recent turns kept in memory. Enter `/clear` to reset context, or `/exit` or a blank line to finish. Omit `--profile etherion_male_02` to use the default cloned voice after preparing its reference recording.
 
 The command plays sound on the default output device. Use --base-url, --model or --profile to select a different local endpoint, model alias or voice. The command prepares the voice model, prints text as it arrives, and synthesizes complete sentences in order. For long unpunctuated passages it splits near 240 characters, preferring a space. It reads a final fragment without punctuation when the server sends [DONE]. Short answers may finish generating before the first audio buffer is ready. Press Ctrl+C to cancel playback and the current request.
 
@@ -49,6 +49,7 @@ Set ETHERION_DATA_DIR to an absolute directory to override the data root. On Win
 
 - If models/huggingface exists under the data root, the worker uses it as the default Hugging Face cache. Explicit HF_HOME and HF_HUB_CACHE settings take priority.
 - Generated audio goes to voices/generated under the data root. ETHERION_TTS_OUTPUT_DIR overrides the output location.
+- Short replies for the default voice are cached under `cache/wake` in the data directory.
 - The default `etherion_clone_02` voice uses `voices/cloned/etherion_clone_test.wav` under the data root. A missing recording raises an error.
 - The etherion_male_02 and eleonora_female_02 profiles use VoiceDesign. Their example WAV files are optional.
 - The etherion_clone_01 profile needs voices/sourse/sample_24k.wav and its matching transcript. The spelling of sourse preserves the existing filesystem layout. Only use recordings you have permission to use.

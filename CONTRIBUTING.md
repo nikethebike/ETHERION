@@ -43,7 +43,16 @@ try {
 }
 ```
 
-Для проверки с локальной Qwen3 запустите llama.cpp по инструкции в README. Затем в отдельном окне PowerShell установите `$env:ETHERION_RUN_LIVE_TESTS = "1"` и запустите `pytest` из основного окружения. Тест потока использует имитацию синтезатора и устройства. Реальное воспроизведение проверяется командой `stream_reply`.
+## Проверки с локальными моделями
+
+Запустите [llama.cpp](README.md) и выберите нужную проверку. По умолчанию оба теста пропускаются. Ни один из них не воспроизводит звук через динамики.
+
+| Переменная со значением `1` | Тест | Что требуется |
+|---|---|---|
+| `ETHERION_RUN_LIVE_TESTS` | `tests/voice/test_streaming_pipeline_live.py` | Сервер llama.cpp. Синтезатор и устройство вывода имитируются |
+| `ETHERION_RUN_AUDIO_BENCHMARK` | `tests/voice/test_stream_audio_live.py` | Сервер, настроенный TTS, GPU, веса Base и образец `etherion_clone_02` |
+
+[Замеры задержки](docs/development/tts-performance.md) · [Ручная проверка микрофона](docs/development/voice-input.md) · [Воспроизведение через динамики](services/tts/README.ru.md)
 
 ## Перед коммитом
 

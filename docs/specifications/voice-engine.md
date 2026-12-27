@@ -12,7 +12,7 @@ Voice Engine provides local speech input and speech output for ETHERION.
 It is an independent subsystem. It must not depend on a specific ASR, VAD,
 or TTS implementation.
 
-This document describes the target architecture. The alpha accepts typed requests.
+This document describes the target architecture and the CLI on `main`. The tagged v0.1.0-alpha.1 preview accepts typed requests.
 The CLI supports wake phrases. In push-to-talk mode Enter starts capture for one utterance.
 
 ## 2. Design Principles
@@ -265,9 +265,10 @@ as spoken output.
 ## 7. Privacy and Security
 
 - Microphone capture requires explicit activation.
-- Initial version uses push-to-talk.
-- No always-on microphone monitoring.
-- No audio retention by default.
+- Text input does not open the microphone. With `--push-to-talk` each Enter keypress starts one capture.
+- `--listen` and `--check-wake` keep listening in standby until the user exits. `--barge-in` also keeps the microphone active during spoken replies.
+- Microphone audio is processed in memory. Synthesized WAV files and cached wake replies may remain on disk.
+- Background speech may be accepted during the eight-second follow-up window. The CLI does not authenticate the speaker.
 - Temporary audio buffers must be released after processing.
 - Logs must not contain raw audio or sensitive recognized text by default.
 - Device access must be controlled by the local application.
@@ -344,13 +345,13 @@ Tests are divided into:
 Tests must support mock components and must not require a physical microphone
 or downloaded model for ordinary CI execution.
 
-## 11. Implementation status in v0.1.0-alpha.1
+## 11. Implementation status
 
-The repository includes voice contracts, session state, audio capture, VAD,
+The v0.1.0-alpha.1 tag includes voice contracts, session state, audio capture, VAD,
 a persistent Qwen3-TTS worker, sentence-based streaming and audio playback.
 The CLI accepts text. Microphone capture and VAD are tested separately.
 
-The development branch adds optional Russian ASR after VAD. The CLI
+The `main` branch adds optional Russian ASR after VAD. The CLI
 accepts “Эфирион” or “Марк” at the start of a phrase. Saying just the name
 opens an eight-second follow-up window after the acknowledgement. The
 window restarts after each successful spoken answer. A standalone sign-off
