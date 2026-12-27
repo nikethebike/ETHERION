@@ -1,5 +1,6 @@
 """Session history and explicit personal memory for the CLI input modes."""
 
+import asyncio
 import sqlite3
 from collections import deque
 from contextlib import aclosing
@@ -8,11 +9,15 @@ from etherion_contracts import Message, MessageRole
 from etherion_conversation import MemoryStore
 from etherion_engine import ContextBuilder, LlamaCppProvider
 from services.agent.desktop import DesktopSession
+from services.agent.files import FileSession
 from services.agent.media import MediaSession
+from services.agent.system import SystemSession
 
 from .desktop_commands import handle_desktop
+from .file_commands import handle_files
 from .media_commands import handle_media
 from .personal_memory import PersonalMemory
+from .system_commands import handle_system
 from .streaming_pipeline import StreamingSpeechPipeline
 
 
@@ -25,8 +30,12 @@ class Dialogue:
     def __init__(
         self, provider: LlamaCppProvider, pipeline: StreamingSpeechPipeline,
         *, memory: MemoryStore | None = None, desktop: DesktopSession | None = None,
-        media: MediaSession | None = None,
+        media: MediaSession | None = None, files: FileSession | None = None,
+        system: SystemSession | None = None,
     ):
+        self._system = system
+        self.speech_lock = asyncio.Lock()
+        self._files = files
         self._media = media
         self._desktop = desktop
         self._memory = PersonalMemory(memory)
@@ -55,6 +64,10 @@ class Dialogue:
         self.cancel_pending()
 
     def cancel_pending(self):
+        if self._system:
+            self._system.cancel()
+        if self._files:
+            self._files.cancel()
         if self._media:
             self._media.cancel()
         if self._desktop:
@@ -75,7 +88,26 @@ class Dialogue:
         await self._pipeline.run(spoken())
 
     async def reply(self, question: str) -> None:
-        result = await handle_media(question, self._media)
+        async with self.speech_lock:
+            await self._reply(question)
+
+    async def warn(self, message):
+        async with self.speech_lock:
+            if any(s and s.pending for s in (self._files, self._media, self._desktop, self._system)):
+                return False
+            await self._speak(message)
+            return True
+
+    async def _reply(self, question):
+        result = await handle_system(question, self._system)
+        if result is None:
+            result = handle_files(question, self._files)
+        elif self._files:
+            self._files.pending = None
+        if result is None:
+            result = await handle_media(question, self._media)
+        elif self._media:
+            self._media.cancel()
         if result is None:
             result = await handle_desktop(question, self._desktop)
         elif self._desktop:

@@ -82,6 +82,10 @@ Desktop control is opt-in. Add `--apps --allow-app calculator` to an interactive
 
 Install the [optional Windows audio dependencies](docs/development/media.md) and add `--media` to control volume, playback and the default output. Try “Марк, куда идёт звук?” or “Переключи звук на наушники”.
 
+Repeat `--allow-folder` for each trusted local folder to enable [file commands](docs/development/files.md). Moves and recycling require spoken confirmation.
+
+Add `--monitor` to read [Windows metrics](docs/development/system.md) and optionally configure temperature alerts. Power commands require a separate `--power` flag and explicit confirmation.
+
 ## Personal memory
 
 Use “Запомни, мой любимый цвет зелёный” to save a fact, “Что ты помнишь обо мне?” to review it, “Исправь мой любимый цвет на синий” to update it and “Забудь мой любимый цвет” to delete it. In voice standby, start with “Марк” or “Эфирион”. Use “Отвечай кратко” for concise answers or “Отвечай как обычно” to reset that preference.

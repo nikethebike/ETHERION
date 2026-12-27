@@ -4,6 +4,8 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| psutil и pywin32 | Показатели компьютера, WMI и управление питанием | [psutil](https://github.com/giampaolo/psutil), [pywin32](https://github.com/mhammond/pywin32) |
+| Send2Trash и pywin32 | Корзина Windows | [Send2Trash](https://github.com/arsenetar/send2trash), [pywin32](https://github.com/mhammond/pywin32) |
 | pycaw и comtypes | Громкость и выбор выхода Windows | [pycaw](https://github.com/AndreMiras/pycaw), [comtypes](https://github.com/enthought/comtypes) |
 | PyWinRT | Управление медиасеансом Windows | [Проект](https://github.com/pywinrt/pywinrt), [версии пакетов](services/voice/requirements-media.txt) |
 | llama.cpp | Локальный сервер генерации текста | [Репозиторий и лицензия](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) |
