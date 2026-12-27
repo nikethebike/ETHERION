@@ -1,0 +1,171 @@
+"""Loopback-only HNDS client. No access to files, power, apps or media controls."""
+
+import asyncio
+import io
+import json
+import wave
+from pathlib import Path
+
+from aiohttp import web
+from etherion_contracts import Message, MessageRole
+from etherion_engine import LlamaCppProvider, ProviderError
+
+from services.agent.hardware import nvidia
+from services.agent.system import SystemSession
+from services.tts.tts_paths import DATA_DIR
+from .asr import NoSpeech, RussianRecognizer
+from .dialogue import Dialogue
+from .listener import command
+from .research import Results, collect, local_show, topic
+from .tts_synthesizer import DEFAULT_PROFILE_ID
+from .tts_worker_client import QwenTTSWorkerClient
+from .voice_types import AudioBuffer
+
+CACHE = web.AppKey("public_search", Results)
+DIST = Path(__file__).resolve().parents[3] / "apps/web/dist"
+ORIGINS = {"http://127.0.0.1:5180", "http://127.0.0.1:5173"}
+
+
+@web.middleware
+async def local(request, handler):
+    if request.host != "127.0.0.1:5180" or request.headers.get("Origin", "http://" + request.host) not in ORIGINS:
+        raise web.HTTPForbidden()
+    if request.path.startswith("/api/") and request.headers.get("X-Etherion") != "web":
+        raise web.HTTPForbidden()
+    response = await handler(request)
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'"
+    )
+    return response
+
+
+async def payload(request):
+    try:
+        obj = await request.json()
+        if not isinstance(obj, dict):
+            raise ValueError
+        return obj
+    except (ValueError, UnicodeError):
+        raise web.HTTPBadRequest()
+
+
+def checked(text):
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        raise web.HTTPBadRequest()
+    return text.strip()
+
+
+class BrowserDialogue(Dialogue):
+    """Reuse the local router without persisting user conversations server-side."""
+
+    def __init__(self, history):
+        system = SystemSession(DATA_DIR / "logs/desktop.jsonl", monitor=True)
+        super().__init__(LlamaCppProvider(max_tokens=384), None, system=system)
+        self.history = history
+
+    def get_messages(self, conversation_id, limit=None):
+        return tuple(self.history[-limit:] if limit else self.history)
+
+    async def answer_text(self, text):
+        direct = await self.direct_command(local_show(text) or text)
+        if direct:
+            return direct
+        message = Message(role=MessageRole.USER, content=text, conversation_id="web")
+        context = self._builder().build(message)
+        return "".join([piece async for piece in self._provider.stream(context)]).strip()
+
+
+async def chat(request):
+    data = await payload(request)
+    text = checked(data.get("text"))
+    subject = topic(text) if data.get("search") is True else None
+    if subject:
+        stream = web.StreamResponse(headers={"Content-Type": "application/x-ndjson",
+                                             "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+        await stream.prepare(request)
+        async for event in collect(subject, request.app[CACHE]):
+            await stream.write((json.dumps(event, ensure_ascii=False) + "\n").encode())
+        await stream.write_eof()
+        return stream
+    history = data.get("history", [])
+    if not isinstance(history, list):
+        raise web.HTTPBadRequest()
+    messages = []
+    remaining = 1200
+    for entry in reversed(history[-10:]):
+        if not isinstance(entry, dict) or entry.get("role") not in ("assistant", "user"):
+            raise web.HTTPBadRequest()
+        content = checked(entry.get("text"))
+        remaining -= len(content.encode())
+        if remaining < 0:
+            break
+        messages.insert(0, Message(role=MessageRole(entry["role"]), content=content, conversation_id="web"))
+    try:
+        answer = await BrowserDialogue(messages).answer_text(text)
+    except ProviderError:
+        raise web.HTTPServiceUnavailable()
+    if not answer:
+        raise web.HTTPBadGateway()
+    return web.json_response({"answer": answer})
+
+
+def create_app():
+    app = web.Application(middlewares=[local], client_max_size=1_100_000)
+    app[CACHE] = Results()
+    recognizer = None
+    lock = asyncio.Lock()
+    worker = QwenTTSWorkerClient()
+
+    async def transcribe(request):
+        nonlocal recognizer
+        data = await request.read()
+        if len(data) % 2 or not 3200 <= len(data) <= 960000:
+            raise web.HTTPBadRequest()
+        async with lock:
+            try:
+                if recognizer is None:
+                    recognizer = await asyncio.to_thread(RussianRecognizer)
+                result = await recognizer.transcribe(AudioBuffer(data))
+            except NoSpeech:
+                raise web.HTTPUnprocessableEntity()
+        text = command(result.text, addressed=True) or result.text
+        return web.json_response({"text": text, "projection": topic(text) is not None})
+
+    async def speech(request):
+        text = checked((await payload(request)).get("text"))
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+
+            async def emit(chunk):
+                wav.writeframesraw(chunk)
+
+            await worker.stream(text, DEFAULT_PROFILE_ID, emit)
+        return web.Response(body=output.getvalue(), content_type="audio/wav")
+
+    async def status(request):
+        cards = await asyncio.to_thread(nvidia)
+        gpu = cards[0] if cards else None
+        return web.json_response({"used": gpu.used if gpu else None, "total": gpu.total if gpu else None})
+
+    async def cleanup(app):
+        await worker.close()
+
+    async def index(request):
+        return web.FileResponse(DIST / "index.html")
+
+    app.on_cleanup.append(cleanup)
+    app.router.add_get("/api/status", status)
+    app.router.add_post("/api/chat", chat)
+    app.router.add_post("/api/asr", transcribe)
+    app.router.add_post("/api/tts", speech)
+    app.router.add_get("/", index)
+    if (DIST / "assets").is_dir():
+        app.router.add_static("/assets", DIST / "assets")
+    return app
+
+
+if __name__ == "__main__":
+    web.run_app(create_app(), host="127.0.0.1", port=5180, access_log=None, handler_cancellation=True)

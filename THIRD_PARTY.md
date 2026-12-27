@@ -4,6 +4,9 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Vue, TypeScript, Vite, Playwright, Lucide | Веб-клиент и тесты | [Список пакетов](apps/web/package.json), [версии и лицензии](apps/web/package-lock.json) |
+| Manrope, Inter, IBM Plex Mono | Локальные шрифты HNDS | [Fontsource](https://fontsource.org/), файлы лицензий включены в сборку |
+| aiohttp | Локальный API | [Проект](https://github.com/aio-libs/aiohttp) |
 | psutil и pywin32 | Показатели компьютера, WMI и управление питанием | [psutil](https://github.com/giampaolo/psutil), [pywin32](https://github.com/mhammond/pywin32) |
 | Send2Trash и pywin32 | Корзина Windows | [Send2Trash](https://github.com/arsenetar/send2trash), [pywin32](https://github.com/mhammond/pywin32) |
 | pycaw и comtypes | Громкость и выбор выхода Windows | [pycaw](https://github.com/AndreMiras/pycaw), [comtypes](https://github.com/enthought/comtypes) |

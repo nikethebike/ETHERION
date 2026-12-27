@@ -98,7 +98,7 @@ class Dialogue:
             await self._speak(message)
             return True
 
-    async def _reply(self, question):
+    async def direct_command(self, question: str) -> str | None:
         result = await handle_system(question, self._system)
         if result is None:
             result = handle_files(question, self._files)
@@ -112,6 +112,10 @@ class Dialogue:
             result = await handle_desktop(question, self._desktop)
         elif self._desktop:
             self._desktop.cancel()
+        return result
+
+    async def _reply(self, question):
+        result = await self.direct_command(question)
         if result is not None:
             try:
                 await self._speak(result)

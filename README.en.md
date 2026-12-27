@@ -1,8 +1,12 @@
 # ETHERION
 
+[HNDS web interface](docs/development/web.md) · Voice, chat and browser history
+
 **A local voice assistant for Windows.** Speak in Russian or type a question. ETHERION streams the reply from llama.cpp, speaks it with Qwen3-TTS and remembers recent turns during the session.
 
 [Русский](README.md) · [Change log](CHANGELOG.md) · [Tasks](TODO.md) · [Roadmap](docs/development/roadmap.md) · [Usage rights](LICENSE)
+
+The web client can display a narrated research view. Topic lookup via Wikipedia and Google News is enabled by default for supported questions. Uncheck “Поиск в интернете” for local-only use.
 
 This guide covers **`main`**. The latest tag, [v0.1.0-alpha.1](https://github.com/nikethebike/ETHERION/tree/v0.1.0-alpha.1), accepts typed questions. Microphone conversations are available on `main`.
 

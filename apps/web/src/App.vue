@@ -1,0 +1,381 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ArrowUp, Menu, MessageSquare, Mic, Plus, Search, Square, Trash2, X, AudioLines, Volume2 } from '@lucide/vue'
+import Core from './Core.vue'
+import AssistantMark from './AssistantMark.vue'
+import Projection from './Projection.vue'
+import {readBrief, summary, type Brief} from './research'
+import MessageText from './MessageText.vue'
+import { capture, voiceMeter } from './audio'
+import { unlockSound } from './projectionSound'
+
+type Entry = { role:'user'|'assistant', text:string, brief?:Brief }
+type Chat = { id:string, messages:Entry[] }
+const brief=ref<Brief>()
+const closing=ref(false)
+let meter: ((time:number)=>number)|undefined
+function voiceLevel() {
+  return player && !player.paused && meter ? meter(player.currentTime) : 0
+}
+const spoken=ref(-1)
+const search=ref(localStorage.getItem('etherion.search')!=='off')
+watch(search,enabled=>localStorage.setItem('etherion.search',enabled?'on':'off'))
+const storage = 'etherion.hnds.v1'
+function empty():Chat { return { id: crypto.randomUUID(), messages:[] } }
+function load():Chat[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storage) || '[]')
+    if (Array.isArray(saved) && saved.length && saved.every(x=>typeof x.id==='string' &&
+        Array.isArray(x.messages) && x.messages.every((m:Entry)=>typeof m.text==='string' &&
+        ['user','assistant'].includes(m.role)))) return saved
+  } catch {}
+  return [empty()]
+}
+const chats = ref(load())
+const active = ref(chats.value[0].id)
+const thread = computed(()=>chats.value.find(c=>c.id === active.value)!)
+const messages = computed(()=>thread.value.messages)
+const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый разговор'
+const voice = ref(location.hash !== '#chat')
+const menu = ref(false)
+const query = ref('')
+const draft = ref('')
+const feed = ref<HTMLElement>()
+const input = ref<HTMLTextAreaElement>()
+const file = ref<HTMLInputElement>()
+const error = ref('')
+const events = ref<string[]>([])
+const phase = ref<'ready'|'listening'|'thinking'|'speaking'>('ready')
+const busy = computed(()=>phase.value !== 'ready')
+const action = computed(()=>busy.value ? phase.value==='listening' ? 'Завершить запись' : 'Остановить' : 'Говорить')
+const timings = ref<Record<string,string>>({'Распознавание':'—','Модель':'—','Озвучка':'—'})
+const gpu = ref<{used:number|null,total:number|null}>({used:null,total:null})
+const recent = computed(()=>chats.value.filter(c=>c.messages.length && c.messages.some(m=>
+  m.text.toLowerCase().includes(query.value.toLowerCase()))))
+const last = (role:Entry['role'])=>messages.value.slice().reverse().find(m=>m.role===role)?.text
+let controller:AbortController|undefined
+let endCapture:Awaited<ReturnType<typeof capture>>|undefined
+let timer:number
+let player:HTMLAudioElement|undefined
+const opening = ref(false)
+function log(text:string) {
+  events.value.unshift(new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'  '+text)
+  events.value.length = Math.min(12,events.value.length)
+}
+function scroll() { nextTick(()=>{ if(feed.value) feed.value.scrollTop = feed.value.scrollHeight }) }
+watch(chats,()=>{
+  try { localStorage.setItem(storage, JSON.stringify(chats.value)) }
+  catch { error.value='История не сохранена. Проверьте свободное место в браузере.' }
+  scroll()
+},{deep:true})
+function select(id:string) {
+  if(busy.value || opening.value) return
+  active.value=id
+  menu.value=false
+  draft.value=query.value=error.value=''
+  scroll()
+}
+function create() {
+  const blank = chats.value.find(c=>!c.messages.length)
+  if(!blank) chats.value.unshift(empty())
+  select(blank?.id || chats.value[0].id)
+  input.value?.focus()
+}
+function remove() {
+  if (!confirm('Удалить этот разговор из браузера?')) return
+  const rest=chats.value.filter(c=>c!==thread.value)
+  chats.value=rest.length ? rest : [empty()]
+  select(chats.value[0].id)
+}
+function navigate(mode:string) {
+  location.hash=mode
+  menu.value=false
+}
+async function status() {
+  try {
+    const r=await fetch('/api/status',{headers:{'X-Etherion':'web'}})
+    if(!r.ok) throw Error()
+    gpu.value=await r.json()
+    if (!events.value.length) log('Сеанс открыт')
+  } catch { gpu.value={used:null,total:null} }
+}
+onMounted(()=>{
+  window.addEventListener('hashchange',()=>{ voice.value=location.hash!=='#chat'; menu.value=false; scroll() })
+  window.addEventListener('keydown',e=>{
+    if(closing.value) return
+    if(brief.value) {
+      if(e.key==='Escape') closeBrief()
+      return
+    }
+    if(e.key==='Escape') { menu.value=false; if(busy.value) stop() }
+    if(e.ctrlKey && e.code==='Space' && !e.repeat) { e.preventDefault(); mic() }
+  })
+  status()
+  setInterval(status,15000)
+  scroll()
+})
+
+async function request(path:string, data:object, key:string) {
+  const start=performance.now()
+  const response=await fetch('/api/'+path,{
+    method:'POST', signal:controller?.signal,
+    headers:{'X-Etherion':'web','Content-Type':path==='asr'?'application/octet-stream':'application/json'},
+    body:data instanceof Int16Array ? new Blob([new Uint8Array(data.buffer as ArrayBuffer)]) : JSON.stringify(data)
+  })
+  if(!response.ok) throw Error(path==='asr' ? 'Речь не распознана. Попробуйте ещё раз.' :
+    path==='tts' ? 'Не удалось озвучить ответ.' : 'Модель недоступна. Проверьте llama-server на порту 8080.')
+  if(response.headers.get('Content-Type')?.includes('ndjson')) return response
+  timings.value[key]=((performance.now()-start)/1000).toFixed(1).replace('.',',')+' с'
+  log(key+' ✓')
+  return response
+}
+function stop() {
+  clearTimeout(timer)
+  controller?.abort()
+  player?.pause()
+  if(endCapture) { endCapture().catch(()=>{}); endCapture=undefined }
+  phase.value='ready'
+  log('Остановлено')
+}
+async function run(task:()=>Promise<void>) {
+  const current=new AbortController()
+  controller=current
+  phase.value='thinking'
+  error.value=''
+  try { await task() }
+  catch(e) {
+    if(!current.signal.aborted) {
+      error.value=e instanceof Error && !(e instanceof TypeError) ? e.message : 'Нет связи с локальным сервисом.'
+      log('Ошибка запроса')
+    }
+  } finally { if(controller===current) phase.value='ready' }
+}
+function closeBrief() {
+  if(closing.value || !brief.value) return
+  closing.value=true
+  if(busy.value) stop()
+  brief.value=undefined
+  error.value=''
+}
+function replay() {
+  if(brief.value) run(()=>speak('',summary(brief.value!)))
+}
+async function synth(part:string, signal:AbortSignal) {
+  signal.throwIfAborted()
+  const response=await request('tts',{text:part},'Озвучка')
+  return response.blob()
+}
+async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
+  const signal=controller!.signal
+  const parts=lines || text.split(/(?<=[.!?…])\s+(?=[А-ЯЁA-Z])/u).filter(s=>s.trim())
+  let pending=first ?? synth(parts[0],signal)
+  try {
+    for(let i=0;i<parts.length;i++) {
+      phase.value='thinking'
+      const wav=await pending
+      signal.throwIfAborted()
+      const level=brief.value ? await voiceMeter(wav) : undefined
+      signal.throwIfAborted()
+      meter=level
+      const url=URL.createObjectURL(wav)
+      try {
+        const audio=new Audio(url)
+        player=audio
+        try { await audio.play() }
+        catch(e) {
+          if(e instanceof DOMException && e.name==='NotAllowedError' && brief.value)
+            throw Error('Браузер заблокировал звук. Нажмите «Озвучить справку».')
+          throw e
+        }
+        signal.throwIfAborted()
+        spoken.value=i
+        phase.value='speaking'
+        if(i+1<parts.length) {
+          pending=synth(parts[i+1],signal)
+          // The next clip may fail while the current one is playing.
+          pending.catch(()=>{})
+        }
+        await new Promise<void>((resolve,reject)=>{
+          const finish=()=>{
+            signal.removeEventListener('abort',finish)
+            if(audio.error) reject(Error('Ошибка воспроизведения.'))
+            else resolve()
+          }
+          audio.onended=audio.onerror=finish
+          signal.addEventListener('abort',finish,{once:true})
+        })
+        signal.throwIfAborted()
+      } finally { URL.revokeObjectURL(url) }
+    }
+  } finally { if(controller?.signal===signal) { player=undefined; meter=undefined } }
+}
+async function ask(text:string, aloud:boolean) {
+  const signal=controller!.signal
+  const history=messages.value.filter(m=>!m.brief).slice(-10).map(({role,text})=>({role,text}))
+  const chat=thread.value
+  chats.value=[chat,...chats.value.filter(c=>c.id!==chat.id)]
+  chat.messages.push({role:'user',text})
+  draft.value=''
+  const start=performance.now()
+  const response=await request('chat',{text,history,search:search.value},'Модель')
+  if(response.headers.get('Content-Type')?.includes('ndjson')) {
+    let first:Promise<Blob>|undefined
+    const result=await readBrief(response,data=>{
+      signal.throwIfAborted()
+      brief.value=data
+      // Prepare the opening sentence while the other sources and portrait load.
+      if(!first && data.wiki?.facts[0]) {
+        first=synth(data.wiki.facts[0],signal)
+        first.catch(()=>{})
+      }
+    })
+    signal.throwIfAborted()
+    timings.value['Поиск']=((performance.now()-start)/1000).toFixed(1).replace('.',',')+' с'
+    log('Поиск завершён')
+    const lines=summary(result)
+    chat.messages.push({role:'assistant',text:lines.join(' '),brief:result})
+    if(result.wiki || result.news?.length || aloud) await speak('',lines,first)
+    return
+  }
+  const {answer}=await response.json()
+  signal.throwIfAborted()
+  chat.messages.push({role:'assistant',text:answer})
+  if(aloud) await speak(answer)
+}
+function send() {
+  const text=draft.value.trim()
+  if(text && !busy.value && !opening.value) {
+    if(search.value) unlockSound()
+    run(()=>ask(text,false))
+  }
+}
+async function mic() {
+  if(opening.value) return
+  if(search.value) unlockSound()
+  if(phase.value==='listening' && endCapture) {
+    clearTimeout(timer)
+    const finish=endCapture
+    endCapture=undefined
+    const aloud=voice.value
+    return run(async()=>{
+      const signal=controller!.signal
+      const samples=await finish()
+      signal.throwIfAborted()
+      const response=await request('asr',samples,'Распознавание')
+      const {text,projection}=await response.json()
+      signal.throwIfAborted()
+      if(aloud || (projection && search.value && !draft.value.trim())) await ask(text,true)
+      else draft.value=(draft.value+' '+text).trim().slice(0,4000)
+    })
+  }
+  if(busy.value) return stop()
+  opening.value=true
+  error.value=''
+  try {
+    endCapture=await capture()
+    phase.value='listening'
+    log('Микрофон включён')
+    timer=window.setTimeout(mic,29000)
+  } catch { error.value='Микрофон недоступен. Проверьте разрешение в браузере.' }
+  finally { opening.value=false }
+}
+async function attach() {
+  const item=file.value?.files?.[0]
+  if(!item) return
+  file.value!.value=''
+  if(item.size>16000 || !/\.(txt|md)$/i.test(item.name)) {
+    error.value='Выберите небольшой текстовый файл TXT или Markdown.'
+    return
+  }
+  const text=(draft.value+'\n'+await item.text()).trim()
+  if(text.length>4000) { error.value='В сообщении должно быть не больше 4000 символов.'; return }
+  error.value=''
+  draft.value=text
+}
+</script>
+
+<template>
+  <Transition name="retract" @after-leave="closing=false" @before-leave="(el: Element)=>el.setAttribute('inert','')">
+    <Projection v-if="brief" :data="brief" :phase="phase" :current="spoken" :error="error"
+                :voice-level="voiceLevel" @close="closeBrief" @stop="brief.complete?stop():closeBrief()" @play="replay"/>
+  </Transition>
+  <div class="shell" :inert="!!brief || closing" :class="{chat:!voice}">
+    <aside v-if="!voice" class="sidebar" :class="{open:menu}">
+      <div class="brand"><AssistantMark compact/>HIGH <b>ЭФИРИОН</b></div>
+      <button class="primary" :disabled="busy||opening" @click="create">+ Новый разговор</button>
+      <label class="search"><Search/><input placeholder="Поиск" aria-label="Поиск" v-model="query"/></label>
+      <button class="nav selected" @click="menu=false;query=''"><MessageSquare/>Чаты</button>
+      <button class="nav" @click="navigate('voice')"><AudioLines/>Голос</button>
+      <label class="online"><input type="checkbox" v-model="search"/>Поиск в интернете</label>
+      <div class="caption">Недавние</div>
+      <div class="history">
+        <button v-for="c in recent" :key="c.id" :class="{current:c.id===active}" :disabled="busy||opening" @click="select(c.id)">{{title(c)}}</button>
+        <small v-if="!recent.length">{{query?'Нет совпадений':'Здесь появятся ваши чаты'}}</small>
+      </div>
+      <div class="profile"><AssistantMark mark compact/>М.А.Р.К <small>локально</small></div>
+    </aside>
+    <button v-if="menu" class="overlay" aria-label="Закрыть меню" @click="menu=false"></button>
+    <main>
+      <header>
+        <div v-if="voice" class="brand"><AssistantMark compact/>HIGH <b>ЭФИРИОН</b></div>
+        <template v-else>
+          <button class="hamburger" title="Открыть меню" @click="menu=true"><Menu/></button>
+          <strong class="title">{{title(thread)}}</strong>
+          <button v-if="messages.length" class="quiet" title="Удалить разговор" :disabled="busy||opening" @click="remove"><Trash2/></button>
+        </template>
+        <nav>
+          <button :aria-pressed="voice" @click="navigate('voice')">Голос</button>
+          <button :aria-pressed="!voice" @click="navigate('chat')">Чат</button>
+        </nav>
+        <div class="tools" v-if="voice">
+          <span>{{search?'Поиск · Сеть':'Поиск · Выкл'}}</span>
+          <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
+        </div>
+      </header>
+      <div v-if="voice" class="dashboard">
+        <section class="metrics">
+          <div>Система</div><b>Локальная модель</b>
+          <label class="online"><input type="checkbox" v-model="search"/>Поиск в интернете</label>
+          <div class="reading" v-for="(value,key) in timings" :key="key">{{key}}<i></i>{{value}}</div>
+          <div class="gpu">Видеопамять</div>
+          <div class="meter"><div :style="{width:(gpu.total && gpu.used!=null ? gpu.used/gpu.total*100 : 0)+'%'}"></div></div>
+          <span v-if="gpu.total && gpu.used!=null">{{(gpu.used/1024).toFixed(1).replace('.',',')}} / {{gpu.total/1024}} ГБ</span>
+          <span v-else>Нет данных</span>
+        </section>
+        <div class="center">
+          <button class="orb" :aria-label="action" :disabled="opening" @click="mic"><Core :phase="phase" :fault="!!error"/></button>
+          <div class="transcript">{{last('user') ? '«'+last('user')+'»' : phase==='listening'?'Говорите…':'Чем могу помочь?'}}</div>
+          <div class="hint" :class="{error}" aria-live="polite">{{error || (phase==='listening'?'Нажмите ещё раз, чтобы отправить':phase==='thinking'?'Нажмите на круг, чтобы остановить':last('assistant')||'Нажмите на круг или Ctrl + Пробел')}}</div>
+        </div>
+        <section class="log"><div>Журнал действий</div><span v-for="(item,i) in events" :key="i">{{item}}</span></section>
+      </div>
+      <template v-else>
+        <div class="feed" ref="feed">
+          <div v-if="!messages.length" class="empty">
+            <AssistantMark phase="ready"/><h1>Чем могу помочь?</h1>
+            <button v-for="q in [...(search?['Кто такой Дарио Амодей?']:[]),'Состояние компьютера','Что нового в Эфирионе?']" :key="q" @click="draft=q;send()">{{q}}</button>
+          </div>
+          <article v-for="(m,i) in messages" :key="i" :class="m.role">
+            <AssistantMark v-if="m.role==='assistant'" compact class="avatar"/>
+            <div class="answer-body">
+              <MessageText :text="m.text"/>
+              <button v-if="m.brief" class="view-brief" :disabled="busy||opening" @click="brief=m.brief;error=''">Открыть проекцию ↗</button>
+            </div>
+            <button v-if="m.role==='assistant'" class="quiet" :disabled="busy||opening" title="Озвучить" @click="run(()=>speak(m.text))"><Volume2/></button>
+          </article>
+          <div class="caption" v-if="busy">{{phase==='listening'?'Слушаю…':phase==='speaking'?'Говорю…':'Думаю…'}}</div>
+        </div>
+        <div v-if="error" class="error notice" role="alert">{{error}}<button @click="error=''"><X/></button></div>
+        <form @submit.prevent="send">
+          <div class="composer">
+            <textarea v-model="draft" aria-label="Сообщение" maxlength="4000" rows="1" placeholder="Напишите сообщение…" @keydown.enter.exact.prevent="send"></textarea>
+            <input ref="file" type="file" hidden accept=".txt,.md" @change="attach">
+            <button type="button" class="quiet" title="Вставить текст из файла" @click="file?.click()"><Plus/></button>
+          </div>
+          <button v-if="draft.trim()&&!busy" class="round" :disabled="opening" aria-label="Отправить"><ArrowUp/></button>
+          <button v-else type="button" class="round" :aria-label="action" :disabled="opening" @click="mic"><Square v-if="busy" fill="currentColor"/><Mic v-else/></button>
+        </form>
+      </template>
+    </main>
+  </div>
+</template>
