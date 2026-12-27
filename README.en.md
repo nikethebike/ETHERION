@@ -10,7 +10,7 @@ This guide covers **`main`**. The latest tag, [v0.1.0-alpha.1](https://github.co
 
 - Local Russian recognition with EnergyVAD and Zipformer on CPU. Wake phrases are “Эфирион” and “Марк”.
 - Four speech profiles, optional interruption and experimental echo suppression. VoiceDesign can start playback while a phrase is being synthesized. Cloned voices send audio after the phrase is complete.
-- The CLI retains up to six complete turns within an 800-byte UTF-8 budget in memory. The core includes a separate SQLite store. Cross-session memory, web and Windows desktop clients are planned.
+- The CLI retains up to six complete turns within an 800-byte UTF-8 budget in memory. Explicit personal notes, preferred form of address and response length persist in local SQLite. Web and Windows desktop clients are planned.
 
 The training workspace includes data preparation, BPE tokenizer training, an experimental decoder-only Transformer and checkpoint recovery. The demo uses external model weights.
 
@@ -75,6 +75,12 @@ With the model server and TTS ready, choose one command. Add `--profile etherion
 In `--listen` mode, say “Марк, объясни радугу”. Start a follow-up within eight seconds of each reply without repeating the name. Background speech can also be accepted during this window. Say “Спасибо, достаточно” to return to standby or “Марк, начни новый диалог” to clear the conversation.
 
 Standby keeps listening for wake phrases. With `--barge-in` the microphone also stays open during playback. Say “Марк, остановись” to interrupt. Use headphones while echo suppression is experimental. Press `Ctrl+C` to exit.
+
+## Personal memory
+
+Use “Запомни, мой любимый цвет зелёный” to save a fact, “Что ты помнишь обо мне?” to review it, “Исправь мой любимый цвет на синий” to update it and “Забудь мой любимый цвет” to delete it. In voice standby, start with “Марк” or “Эфирион”. Use “Отвечай кратко” for concise answers or “Отвечай как обычно” to reset that preference.
+
+The CLI stores explicit notes in `memory/personal.sqlite3` under the data root, separate from the temporary conversation. Clearing a chat keeps these notes. Use `--no-memory` to disable access. Personal memory is disabled for non-loopback model endpoints. The database is unencrypted and shared by anyone using this data directory. [Memory guide in Russian](docs/development/personal-memory.md).
 
 ## Project resources
 

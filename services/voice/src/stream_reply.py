@@ -3,8 +3,11 @@
 import argparse
 import asyncio
 from itertools import cycle
+from urllib.parse import urlsplit
 
+from etherion_conversation import MemoryStore
 from etherion_engine import LlamaCppProvider, ProviderError
+from services.tts.tts_paths import DATA_DIR
 
 from .acknowledgements import FAREWELL, PHRASES, prepare_acknowledgements
 from .asr import RussianRecognizer
@@ -20,7 +23,7 @@ from .tts_worker_client import QwenTTSWorkerClient
 async def speak(
     prompt: str | None, base_url: str, model: str, profile: str,
     stream_audio: bool = False, *, microphone: bool = False, check_wake: bool = False,
-    press_to_talk: bool = False, barge_in: bool = False,
+    press_to_talk: bool = False, barge_in: bool = False, no_memory: bool = False,
 ) -> None:
     echo = None
     if barge_in:
@@ -49,7 +52,12 @@ async def speak(
         synth = QwenSpeechSynthesizer(client, profile_id=profile, stream_audio=stream_audio)
         output = SoundDeviceAudioOutput(reference=echo.reference) if echo else SoundDeviceAudioOutput()
         pipeline = StreamingSpeechPipeline(synth, output, split_clauses=stream_audio)
-        dialogue = Dialogue(provider, pipeline)
+        memory = None
+        if not no_memory and urlsplit(base_url).hostname in {"localhost", "127.0.0.1", "::1"}:
+            memory = MemoryStore(DATA_DIR / "memory" / "personal.sqlite3")
+        else:
+            print("Долговременная память отключена.", flush=True)
+        dialogue = Dialogue(provider, pipeline, memory=memory)
         if microphone or press_to_talk:
             replies = cycle(await prepare_acknowledgements(synth)) if microphone else None
 
@@ -109,6 +117,7 @@ if __name__ == "__main__":
     mode.add_argument("--check-wake", action="store_true", help="Check activation without LLM or TTS")
     parser.add_argument("--barge-in", action="store_true",
                         help="Keep listening during replies with --listen (use headphones)")
+    parser.add_argument("--no-memory", action="store_true", help="Disable personal memory for this session")
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
     parser.add_argument("--model", default="etherion-qwen3-8b")
     parser.add_argument("--profile", default=DEFAULT_PROFILE_ID)
@@ -121,7 +130,7 @@ if __name__ == "__main__":
         asyncio.run(speak(
             args.prompt, args.base_url, args.model, args.profile, args.stream_audio,
             microphone=args.listen, check_wake=args.check_wake, press_to_talk=args.push_to_talk,
-            barge_in=args.barge_in,
+            barge_in=args.barge_in, no_memory=args.no_memory,
         ))
     except KeyboardInterrupt:
         print()

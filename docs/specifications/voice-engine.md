@@ -356,7 +356,7 @@ accepts “Эфирион” or “Марк” at the start of a phrase. Saying 
 opens an eight-second follow-up window after the acknowledgement. The
 window restarts after each successful spoken answer. A standalone sign-off
 such as “Спасибо, достаточно” returns to wake-only listening locally.
-The CLI retains completed turns in memory until reset or exit. With
+The CLI retains completed turns in memory until reset or exit. Explicit notes and style preferences persist separately in local SQLite. Use `--no-memory` to skip them. With
 `--listen --barge-in`, a new wake phrase cancels the active reply after
 utterance recognition. Headphones are recommended because the microphone
 stays open. Experimental echo suppression uses recent speaker PCM to remove

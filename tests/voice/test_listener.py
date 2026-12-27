@@ -1,7 +1,7 @@
 import asyncio
 import unittest
 from contextlib import aclosing, contextmanager
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from services.voice.src import stream_reply
 from services.voice.src.asr import NoSpeech, RussianRecognizer
@@ -108,6 +108,32 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             llm.assert_not_called()
             output.assert_any_call("Команда принята", flush=True)
             self.assertNotIn("секрет", str(output.call_args_list))
+
+    async def test_long_command_is_split_without_losing_samples(self):
+        recognizer = RussianRecognizer.__new__(RussianRecognizer)
+        recognizer._recognizer = Mock()
+        lengths = []
+
+        def accept(rate, samples):
+            self.assertEqual(rate, 16000)
+            self.assertLessEqual(len(samples), rate * 12)
+            lengths.append(len(samples))
+
+        def create_stream():
+            stream = Mock()
+            stream.accept_waveform.side_effect = accept
+            return stream
+
+        recognizer._recognizer.create_stream.side_effect = create_stream
+        texts = iter(["марк запомни", "", "поездка", "в мае"])
+
+        def decode(stream):
+            stream.result.text = next(texts)
+
+        recognizer._recognizer.decode_stream.side_effect = decode
+        result = await recognizer.transcribe(AudioBuffer(bytes(30 * 32000)))
+        self.assertEqual(sum(lengths), 30 * 16000)
+        self.assertEqual(result.text, "марк запомни поездка в мае")
 
     def test_missing_model(self):
         from pathlib import Path

@@ -29,10 +29,23 @@ class RussianRecognizer:
         import numpy as np
 
         samples = np.frombuffer(audio.data, dtype="<i2").astype(np.float32) / 32768
-        stream = self._recognizer.create_stream()
-        stream.accept_waveform(audio.sample_rate_hz, samples)
-        self._recognizer.decode_stream(stream)
-        text = stream.result.text.strip()
+        # Long VAD segments can exceed the exported Zipformer encoder window.
+        # Cut at the quietest 100 ms interval and keep one transcript per command.
+        rate = audio.sample_rate_hz
+        parts = []
+        while len(samples):
+            end = len(samples)
+            if end > 12 * rate:
+                window = rate // 10
+                region = samples[7 * rate:11 * rate].reshape(-1, window)
+                quiet = int(np.argmin(np.mean(region ** 2, axis=1)))
+                end = 7 * rate + quiet * window + window // 2
+            stream = self._recognizer.create_stream()
+            stream.accept_waveform(rate, samples[:end])
+            self._recognizer.decode_stream(stream)
+            parts.append(stream.result.text.strip())
+            samples = samples[end:]
+        text = " ".join(filter(None, parts))
         if not text:
             raise NoSpeech
         return Transcript(text=text, language="ru")
