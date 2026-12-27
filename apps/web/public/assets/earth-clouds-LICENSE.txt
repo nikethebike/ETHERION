@@ -1,0 +1,8 @@
+Earth Clouds (2K) by Solar System Scope
+https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg
+https://www.solarsystemscope.com/textures/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The original JPEG is bundled unchanged. ETHERION uses its luminance to
+control cloud opacity and fades the layer as the camera approaches Earth.

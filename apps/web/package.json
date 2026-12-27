@@ -15,6 +15,7 @@
     "cesium": "^1.124.0",
     "d3-geo": "^3.1.2",
     "satellite.js": "^6.0.2",
+    "three": "^0.180.0",
     "topojson-client": "^3.1.0",
     "vue": "^3.5.48",
     "world-atlas": "^2.0.2"
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/d3-geo": "^3.1.1",
+    "@types/three": "^0.180.0",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^5.9.3",

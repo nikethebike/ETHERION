@@ -36,8 +36,11 @@ const active = ref(chats.value[0].id)
 const thread = computed(()=>chats.value.find(c=>c.id === active.value)!)
 const messages = computed(()=>thread.value.messages)
 const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый разговор'
+import {spaceCommand} from './space'
 const Orbit = defineAsyncComponent(()=>import('./Orbit.vue'))
-const orbit = ref(location.hash === '#orbit')
+const atlas=ref<InstanceType<typeof Orbit>>()
+const isOrbit=()=>['#orbit','#space'].includes(location.hash.split('/')[0])
+const orbit = ref(isOrbit())
 const voice = ref(location.hash !== '#chat')
 function orbitCommand(text:string) {
   return /^(?:(?:марк|эфирион)[, ]+)?(?:открой|покажи|включи|запусти) (?:мне )?(?:режим )?(?:орбит[ау]|глобус|карту мира)[.!?]*$/i.test(text.trim())
@@ -93,6 +96,7 @@ function remove() {
   select(chats.value[0].id)
 }
 function navigate(mode:string) {
+  if(mode==='orbit'&&orbit.value) atlas.value?.go('')
   location.hash=mode
   menu.value=false
 }
@@ -106,7 +110,7 @@ async function status() {
 }
 onMounted(()=>{
   window.addEventListener('hashchange',()=>{
-    orbit.value=location.hash==='#orbit'
+    orbit.value=isOrbit()
     voice.value=location.hash!=='#chat'
     menu.value=false
     scroll()
@@ -120,6 +124,7 @@ onMounted(()=>{
     if(e.key==='Escape') {
       menu.value=false
       if(busy.value) stop()
+      else if(atlas.value?.far) atlas.value.go('')
       else if(orbit.value) navigate('voice')
     }
     if(e.ctrlKey && e.code==='Space' && !e.repeat) { e.preventDefault(); mic() }
@@ -224,9 +229,11 @@ async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
   } finally { if(controller?.signal===signal) { player=undefined; meter=undefined } }
 }
 async function ask(text:string, aloud:boolean) {
-  if(orbitCommand(text)) {
+  const destination=spaceCommand(text)
+  if(destination || orbitCommand(text)) {
     draft.value=''
-    navigate('orbit')
+    if(destination && atlas.value) atlas.value.go(destination.split('/')[1]||'system')
+    else navigate(destination||'orbit')
     return
   }
   const signal=controller!.signal
@@ -283,7 +290,7 @@ async function mic() {
       const response=await request('asr',samples,'Распознавание')
       const {text,projection}=await response.json()
       signal.throwIfAborted()
-      if(aloud || (!draft.value.trim() && (orbitCommand(text) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (spaceCommand(text) || orbitCommand(text) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -352,7 +359,7 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" v-model:online="search"/>
+      <Orbit v-if="orbit" ref="atlas" v-model:online="search"/>
       <div v-else-if="voice" class="dashboard">
         <section class="metrics">
           <div>Система</div><b>Локальная модель</b>

@@ -18,7 +18,7 @@ export default defineConfig({
   }, {
     name: 'asset-licenses',
     generateBundle() {
-      for (const pkg of ['d3-geo','d3-array','internmap','topojson-client','world-atlas','satellite.js']) {
+      for (const pkg of ['three','d3-geo','d3-array','internmap','topojson-client','world-atlas','satellite.js']) {
         this.emitFile({type:'asset', fileName:'assets/'+pkg+'-LICENSE.txt',
           source:readFileSync('node_modules/'+pkg+'/LICENSE'+(pkg==='satellite.js'?'.md':''),'utf8')})
       }
