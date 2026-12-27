@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -29,9 +30,12 @@ class _Playback:
         self.lock = threading.Lock()
         self.cancelled = threading.Event()
         self.stream: Any | None = None
+        self.pending: concurrent.futures.Future | None = None
 
     def abort(self) -> None:
         with self.lock:
+            if self.pending is not None:
+                self.pending.cancel()
             if self.stream is not None:
                 try:
                     self.stream.abort(ignore_errors=False)
@@ -47,7 +51,9 @@ class SoundDeviceAudioOutput:
         self,
         device_id: int | str | None = None,
         stream_factory: Callable[..., Any] | None = None,
+        reference: Callable[[bytes], None] | None = None,
     ) -> None:
+        self._reference = reference
         self._device_id = device_id
         self._stream_factory = stream_factory or sd.RawOutputStream
         self._play_lock = asyncio.Lock()
@@ -58,13 +64,23 @@ class SoundDeviceAudioOutput:
         if not isinstance(audio, AudioBuffer):
             raise ValueError("audio must be an AudioBuffer")
 
+        await self._play(audio)
+
+    async def play_queue(self, queue: asyncio.Queue[AudioBuffer | None]) -> None:
+        """Keep PortAudio open across PCM packets and sentence boundaries."""
+        first = await queue.get()
+        if first is not None:
+            await self._play(first, queue)
+
+    async def _play(self, audio, queue=None):
+        loop = asyncio.get_running_loop()
         generation = self._generation
         async with self._play_lock:
             if generation != self._generation:
                 return
             playback = _Playback()
             self._current = playback
-            worker = asyncio.create_task(asyncio.to_thread(self._play_sync, audio, playback))
+            worker = asyncio.create_task(asyncio.to_thread(self._play_sync, audio, playback, queue, loop))
             try:
                 # Cancelling to_thread alone leaves the native write running.
                 await asyncio.shield(worker)
@@ -85,7 +101,7 @@ class SoundDeviceAudioOutput:
             playback.cancelled.set()
             await asyncio.to_thread(playback.abort)
 
-    def _play_sync(self, audio: AudioBuffer, playback: _Playback) -> None:
+    def _play_sync(self, audio: AudioBuffer, playback: _Playback, queue, loop) -> None:
         if playback.cancelled.is_set():
             return
         try:
@@ -110,8 +126,24 @@ class SoundDeviceAudioOutput:
                     raise AudioOutputDeviceError(f"Could not start audio output device: {exc}") from exc
                 playback.stream = stream
 
-            if not playback.cancelled.is_set():
-                stream.write(audio.data)
+            while audio is not None and not playback.cancelled.is_set():
+                if self._reference is None:
+                    stream.write(audio.data)
+                else:
+                    size = audio.sample_rate_hz // 50 * audio.sample_width_bytes
+                    for offset in range(0, len(audio.data), size):
+                        if playback.cancelled.is_set():
+                            break
+                        chunk = audio.data[offset:offset + size]
+                        stream.write(chunk)
+                        self._reference(chunk)
+                if queue is None:
+                    break
+                with playback.lock:
+                    if playback.cancelled.is_set():
+                        break
+                    playback.pending = asyncio.run_coroutine_threadsafe(queue.get(), loop)
+                audio = playback.pending.result()
             # Once the write returns, drain the final PortAudio buffers.
             # Never race a native stop/close against abort.
             with playback.lock:

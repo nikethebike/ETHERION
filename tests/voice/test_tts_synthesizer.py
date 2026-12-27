@@ -53,7 +53,7 @@ class QwenSpeechSynthesizerTests(unittest.IsolatedAsyncioTestCase):
 
         self.client.synthesize.assert_awaited_once_with(
             text="Привет, ETHERION!",
-            profile_id="etherion_male_02",
+            profile_id="etherion_clone_02",
         )
 
     async def test_custom_profile_is_used(self) -> None:
@@ -85,35 +85,35 @@ class QwenSpeechSynthesizerTests(unittest.IsolatedAsyncioTestCase):
         self.write_wav(channels=2, frames=b"\x01\x00" * 320)
 
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(self.audio_path)
+            QwenSpeechSynthesizer.read_audio(self.audio_path)
 
     async def test_rejects_unsupported_sample_width(self) -> None:
         self.write_wav(sample_width=1, frames=b"\x01" * 160)
 
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(self.audio_path)
+            QwenSpeechSynthesizer.read_audio(self.audio_path)
 
     async def test_rejects_wrong_sample_rate(self) -> None:
         self.write_wav(sample_rate=22_050)
 
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(self.audio_path)
+            QwenSpeechSynthesizer.read_audio(self.audio_path)
 
     async def test_rejects_empty_wav(self) -> None:
         self.write_wav(frames=b"")
 
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(self.audio_path)
+            QwenSpeechSynthesizer.read_audio(self.audio_path)
 
     async def test_rejects_corrupted_wav(self) -> None:
         self.audio_path.write_bytes(b"not a wav file")
 
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(self.audio_path)
+            QwenSpeechSynthesizer.read_audio(self.audio_path)
 
     async def test_rejects_missing_wav(self) -> None:
         with self.assertRaises(TTSSynthesisError):
-            QwenSpeechSynthesizer._read_audio(
+            QwenSpeechSynthesizer.read_audio(
                 self.audio_path / "missing.wav"
             )
 

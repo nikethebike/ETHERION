@@ -233,6 +233,28 @@ class StreamingSpeechPipelineTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(run, 2)
         self.assertTrue(cleaned.is_set())
 
+    async def test_early_clause_reaches_playback_before_rest_of_sentence(self):
+        output = FakeAudioOutput()
+        parts = []
+
+        class PacketSynthesizer:
+            async def synthesize_into(self, text, emit):
+                parts.append(text)
+                await emit(make_audio(1))
+                await emit(make_audio(2))
+
+        pipeline = StreamingSpeechPipeline(PacketSynthesizer(), output, split_clauses=True)
+        prefix = "Когда солнце опускается за горизонт,"
+
+        async def fragments():
+            yield prefix + " "
+            await output.started.wait()
+            yield "небо меняет цвет."
+
+        await asyncio.wait_for(pipeline.run(fragments()), timeout=3)
+        self.assertEqual(parts, [prefix, "небо меняет цвет."])
+        self.assertEqual(output.played, [make_audio(i) for i in (1, 2, 1, 2)])
+
     async def test_invalid_queue_size_is_rejected(self) -> None:
         synthesizer = FakeSynthesizer()
         output = FakeAudioOutput()

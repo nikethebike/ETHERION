@@ -14,10 +14,11 @@ class SentenceSplitter:
 
     _CLOSING = '"\'»”’)]}'
 
-    def __init__(self, max_chars: int = 240) -> None:
+    def __init__(self, max_chars: int = 240, *, split_clauses: bool = False) -> None:
         if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
             raise ValueError("max_chars must be a positive integer")
         self._max_chars = max_chars
+        self._split_clauses = split_clauses
         self._buffer = ""
 
     def feed(self, fragment: str) -> list[str]:
@@ -69,7 +70,8 @@ class SentenceSplitter:
         length = len(text)
 
         for index, char in enumerate(text[:self._max_chars]):
-            if char not in ".!?…。":
+            clause = self._split_clauses and index >= 32 and char in ",;:—"
+            if char not in ".!?…。" and not clause:
                 continue
 
             if char == "." and self._is_non_terminal_period(index):

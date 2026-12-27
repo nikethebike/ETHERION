@@ -9,6 +9,7 @@
 | Qwen3-TTS | Библиотека синтеза речи | [Репозиторий](https://github.com/QwenLM/Qwen3-TTS) |
 | Qwen3-TTS VoiceDesign и Base | Голоса по описанию и образцу | [VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) · [Base 0.6B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) |
 | PyTorch | Обучение и вычисления при синтезе | [Лицензия](https://github.com/pytorch/pytorch/blob/main/LICENSE) |
+| sherpa-onnx и Zipformer RU | Локальное распознавание речи | [Код](https://github.com/k2-fsa/sherpa-onnx) · [Модели](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/zipformer-transducer-models.html) · [Зависимости ASR](services/voice/requirements-asr.txt) |
 | python-sounddevice и PortAudio | Запись и воспроизведение | [sounddevice](https://github.com/spatialaudio/python-sounddevice) · [PortAudio](https://www.portaudio.com/license.html) |
 
 Полные списки закреплённых версий находятся в [основном файле зависимостей](requirements-lock.txt) и [файле TTS](services/tts/requirements-lock.txt). При подготовке сборки проверьте условия именно тех версий, которые в неё входят.

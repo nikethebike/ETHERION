@@ -8,7 +8,7 @@ from .tts_worker_client import QwenTTSWorkerClient
 from .voice_types import AudioBuffer
 
 
-DEFAULT_PROFILE_ID = "etherion_male_02"
+DEFAULT_PROFILE_ID = "etherion_clone_02"
 
 
 class TTSSynthesisError(RuntimeError):
@@ -22,16 +22,29 @@ class QwenSpeechSynthesizer:
         self,
         client: QwenTTSWorkerClient,
         profile_id: str = DEFAULT_PROFILE_ID,
+        *,
+        stream_audio: bool = False,
     ) -> None:
         if not isinstance(profile_id, str) or not profile_id.strip():
             raise ValueError("profile_id must not be empty")
 
         self._client = client
         self._profile_id = profile_id
+        self._stream_audio = stream_audio
 
     @property
     def profile_id(self) -> str:
         return self._profile_id
+
+    async def synthesize_into(self, text, emit) -> None:
+        if not self._stream_audio:
+            await emit(await self.synthesize(text))
+            return
+
+        async def send(pcm):
+            await emit(AudioBuffer(data=pcm))
+
+        await self._client.stream(text, self._profile_id, send)
 
     async def synthesize(self, text: str) -> AudioBuffer:
         audio_path = await self._client.synthesize(
@@ -40,12 +53,12 @@ class QwenSpeechSynthesizer:
         )
 
         return await asyncio.to_thread(
-            self._read_audio,
+            self.read_audio,
             audio_path,
         )
 
     @staticmethod
-    def _read_audio(audio_path: Path) -> AudioBuffer:
+    def read_audio(audio_path: Path) -> AudioBuffer:
         try:
             with wave.open(str(audio_path), "rb") as wav:
                 channels = wav.getnchannels()

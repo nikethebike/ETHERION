@@ -1,0 +1,12 @@
+{
+  "profile_id": "etherion_clone_02",
+  "name": "Эфирион",
+  "role": "primary_assistant",
+  "language": "Russian",
+  "gender": "male",
+  "model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+  "generation_method": "voice_clone",
+  "audio_path": "voices/cloned/etherion_clone_test.wav",
+  "sample_text": "Система готова к работе. Чем я могу вам помочь?",
+  "voice_description": "Reference audio and transcription define the cloned voice. This field is not used by voice_clone."
+}

@@ -9,7 +9,7 @@ from qwen_tts import Qwen3TTSModel
 
 SOURCE = DATA_DIR / "voices/sourse/sample.wav"
 PREPARED = DATA_DIR / "voices/sourse/sample_24k.wav"
-OUTPUT = DATA_DIR / "voices/cloned/etherion_clone_test.wav"
+OUTPUT = DATA_DIR / "voices/cloned/etherion_clone_preview.wav"
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 

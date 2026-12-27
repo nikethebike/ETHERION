@@ -118,6 +118,14 @@ for line in sys.stdin:
         if MODE == "exit_after_status":
             break
 
+    elif command == "stream":
+        packets = [{"pcm": "AQI="}, {"pcm": "AwQ="}, {"done": True}]
+        if MODE == "invalid_chunk":
+            packets = [{"pcm": "invalid!"}]
+        for data in packets:
+            print(json.dumps({"protocol_version": 1, "request_id": request_id,
+                              "success": True, "data": data}), flush=True)
+
     elif command == "synthesize":
         with open(LOG_PATH, "a", encoding="utf-8") as log:
             log.write(json.dumps({
@@ -203,6 +211,34 @@ class TTSWorkerClientTests(unittest.IsolatedAsyncioTestCase):
 
         self.client = QwenTTSWorkerClient(config)
         return self.client
+
+    async def test_stream_packets_then_status(self):
+        client = self.create_client()
+        chunks = []
+
+        async def emit(chunk):
+            chunks.append(chunk)
+
+        await client.stream("test", "voice", emit)
+        self.assertEqual(chunks, [bytes([1, 2]), bytes([3, 4])])
+        self.assertEqual((await client.status())["request_count"], 2)
+
+    async def test_stream_callback_failure_discards_unread_packets(self):
+        client = self.create_client()
+
+        async def emit(chunk):
+            raise RuntimeError("device unavailable")
+
+        with self.assertRaisesRegex(RuntimeError, "device unavailable"):
+            await client.stream("test", "voice", emit)
+        self.assertFalse(client.is_running)
+        self.assertEqual((await client.status())["request_count"], 1)
+
+    async def test_invalid_packet_terminates_stream(self):
+        client = self.create_client("invalid_chunk")
+        with self.assertRaises(TTSWorkerProtocolError):
+            await client.stream("test", "voice", asyncio.sleep)
+        self.assertFalse(client.is_running)
 
     async def test_cancelled_request_does_not_poison_next_turn(self):
         client = self.create_client("slow_synthesis")

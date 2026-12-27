@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import math
 import os
 import uuid
 from datetime import datetime, timezone
@@ -20,6 +21,9 @@ from huggingface_hub import snapshot_download
 from huggingface_hub.constants import HF_HUB_OFFLINE
 from qwen_tts import Qwen3TTSModel
 
+from decoder_graph import DecoderGraph
+from stream_audio import AudioChunks
+from predictor_graph import PredictorGraph
 from voice_profiles import VoiceProfile, VoiceProfileError, load_profiles
 
 
@@ -52,6 +56,10 @@ class TTSEngine:
         self._model: Qwen3TTSModel | None = None
         self._model_id: str | None = None
         self._model_dtype: torch.dtype | None = None
+        self._decoder: DecoderGraph | None = None
+        self._graph: PredictorGraph | None = None
+        self._clone_key = None
+        self._clone_prompt = None
         self._profiles = load_profiles()
 
     @property
@@ -94,12 +102,20 @@ class TTSEngine:
                 dtype=dtype,
                 attn_implementation="sdpa",
             )
+            default = "1" if model_id == "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign" else "0"
+            mode = os.getenv("ETHERION_TTS_CUDA_GRAPHS", default)
+            if self.device_map.startswith("cuda") and mode in {"1", "predictor"}:
+                predictor = self._model.model.talker.code_predictor
+                self._graph = PredictorGraph(predictor)
+                predictor.generate = self._graph
+                if mode == "1":
+                    decoder = self._model.model.talker.model
+                    self._decoder = DecoderGraph(decoder)
+                    decoder.forward = self._decoder
             self._model_id = model_id
             self._model_dtype = dtype
         except Exception as exc:
-            self._model = None
-            self._model_id = None
-            self._model_dtype = None
+            self.close()
             raise TTSEngineError(
                 f"Could not load model '{model_id}': {exc}"
             ) from exc
@@ -130,7 +146,33 @@ class TTSEngine:
         self.load(profile.model, dtype=dtype)
         return profile
 
-    def generate(self, text: str, profile_id: str) -> Path:
+    def _reference_prompt(self, profile):
+        stat = profile.audio_path.stat()
+        key = (profile.audio_path, profile.sample_text, stat.st_mtime_ns, stat.st_size)
+        if key != self._clone_key:
+            self._clone_prompt = self._model.create_voice_clone_prompt(
+                ref_audio=str(profile.audio_path), ref_text=profile.sample_text,
+            )
+            self._clone_key = key
+        return self._clone_prompt
+
+    def stream(self, text, profile_id, emit):
+        """Send PCM directly to the worker pipe without creating WAV files."""
+        profile = self.prepare(profile_id)
+        chunks = AudioChunks(self._model.model, emit)
+        if profile.generation_method == VOICE_CLONE:
+            # Clone decoding includes the reference prefix. Qwen removes it
+            # from the final waveform, so only packetize that validated audio.
+            chunks.finish(*self._synthesize(text, profile_id))
+            return
+        hook = self._model.model.talker.register_forward_hook(chunks.collect)
+        try:
+            wave, rate = self._synthesize(text, profile_id)
+        finally:
+            hook.remove()
+        chunks.finish(wave, rate)
+
+    def _synthesize(self, text: str, profile_id: str):
         text = text.strip() if isinstance(text, str) else ""
 
         if not text:
@@ -140,7 +182,6 @@ class TTSEngine:
             raise TTSEngineError("Text is too long. Maximum: 5000 characters.")
 
         profile = self.prepare(profile_id)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
 
         print(f"Voice: {profile.name} ({profile.profile_id})")
         print(f"Generation method: {profile.generation_method}")
@@ -155,11 +196,17 @@ class TTSEngine:
                         language=profile.language,
                     )
                 else:
+                    max_allowed_duration = max(
+                        MIN_CLONE_AUDIO_SECONDS, len(text) * MAX_CLONE_SECONDS_PER_CHARACTER,
+                    )
+                    # Qwen 12Hz has one frame every 80 ms. Stop runaway
+                    # generation just beyond the existing duration limit.
+                    limit = min(8192, math.ceil(max_allowed_duration / 0.08) + 2)
                     wavs, sample_rate = self._model.generate_voice_clone(
                         text=text,
                         language=profile.language,
-                        ref_audio=str(profile.audio_path),
-                        ref_text=profile.sample_text,
+                        voice_clone_prompt=self._reference_prompt(profile),
+                        max_new_tokens=limit,
                     )
 
             if not wavs or len(wavs[0]) == 0:
@@ -173,11 +220,6 @@ class TTSEngine:
             if profile.generation_method == VOICE_CLONE:
                 audio_duration = len(wavs[0]) / sample_rate
 
-                max_allowed_duration = max(
-                    MIN_CLONE_AUDIO_SECONDS,
-                    len(text) * MAX_CLONE_SECONDS_PER_CHARACTER,
-                )
-
                 if audio_duration > max_allowed_duration:
                     raise TTSEngineError(
                         "Voice Clone generated an abnormally long audio: "
@@ -185,16 +227,26 @@ class TTSEngine:
                         f"Maximum allowed: {max_allowed_duration:.2f} seconds."
                     )
 
+            return wavs[0], sample_rate
+        except TTSEngineError:
+            raise
+        except Exception as exc:
+            raise TTSEngineError(f"Speech generation failed: {exc}") from exc
+
+    def generate(self, text: str, profile_id: str) -> Path:
+        wave, sample_rate = self._synthesize(text, profile_id)
+        try:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
             timestamp = datetime.now(timezone.utc).strftime(
                 "%Y%m%dT%H%M%S_%fZ"
             )
             unique_id = uuid.uuid4().hex[:8]
 
             output_path = self.output_dir / (
-                f"{profile.profile_id}_{timestamp}_{unique_id}.wav"
+                f"{profile_id}_{timestamp}_{unique_id}.wav"
             )
 
-            sf.write(output_path, wavs[0], sample_rate)
+            sf.write(output_path, wave, sample_rate)
 
             if not output_path.is_file() or output_path.stat().st_size == 0:
                 raise TTSEngineError("WAV file was not saved correctly.")
@@ -211,12 +263,20 @@ class TTSEngine:
             raise TTSEngineError(f"Speech generation failed: {exc}") from exc
 
     def close(self) -> None:
+        if self._decoder is not None:
+            self._decoder.close()
+            self._decoder = None
+        if self._graph is not None:
+            self._graph.close()
+            self._graph = None
         if self._model is not None:
             del self._model
             self._model = None
 
         self._model_id = None
         self._model_dtype = None
+        self._clone_key = None
+        self._clone_prompt = None
 
         gc.collect()
 
@@ -238,8 +298,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--profile",
-        required=True,
-        help="Voice profile ID, for example etherion_male_02",
+        default="etherion_clone_02",
+        help="Voice profile ID (default: etherion_clone_02)",
     )
     parser.add_argument(
         "--text",

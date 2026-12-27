@@ -13,7 +13,7 @@ It is an independent subsystem. It must not depend on a specific ASR, VAD,
 or TTS implementation.
 
 This document describes the target architecture. The alpha accepts typed requests.
-Push-to-talk and wake-word activation are future capabilities.
+The CLI supports wake phrases. In push-to-talk mode Enter starts capture for one utterance.
 
 ## 2. Design Principles
 
@@ -287,12 +287,10 @@ Requirements:
 - GPU memory usage must be observable.
 - Failures caused by insufficient resources must be reported clearly.
 
-Target hardware for initial development:
-- NVIDIA RTX 2060 SUPER, 8 GB VRAM.
-- 16 GB system RAM.
-- Intel Core i5-10400F.
-
-These are development constraints, not guaranteed performance targets.
+The current GPU for performance tests is an NVIDIA RTX 2060 SUPER with 8 GB
+of VRAM. The rest of the test machine is temporary. Record the test environment
+for each run and repeat measurements when the hardware changes. Report the
+speech synthesis time separately from end-to-end response latency.
 
 ## 9. Error Handling
 
@@ -352,9 +350,17 @@ The repository includes voice contracts, session state, audio capture, VAD,
 a persistent Qwen3-TTS worker, sentence-based streaming and audio playback.
 The CLI accepts text. Microphone capture and VAD are tested separately.
 
-ASR, push-to-talk, full conversational voice input, speech-triggered
-interruption, wake phrase activation and optional voice progress narration
-remain planned. See the [roadmap](../development/roadmap.md).
+The development branch adds optional Russian ASR after VAD. The CLI
+accepts “Эфирион” or “Марк” at the start of a phrase. Saying just the name
+opens an eight-second follow-up window after the acknowledgement. The
+window restarts after each successful spoken answer. A standalone sign-off
+such as “Спасибо, достаточно” returns to wake-only listening locally.
+The CLI retains completed turns in memory until reset or exit. With
+`--listen --barge-in`, a new wake phrase cancels the active reply after
+utterance recognition. Headphones are recommended because the microphone
+stays open. Experimental echo suppression uses recent speaker PCM to remove
+up to two delayed, scaled copies before VAD. Real-room performance is unverified.
+Optional voice progress narration remains planned. See the [roadmap](../development/roadmap.md).
 
 ## 12. Acceptance Criteria
 
@@ -373,6 +379,7 @@ The initial foundation is accepted when:
 The architecture must allow future integration with:
 
 - Desktop application.
+- Browser client with microphone access and audio playback.
 - Windows device agent.
 - Linux device agent.
 - Mobile clients.

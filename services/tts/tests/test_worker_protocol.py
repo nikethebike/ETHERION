@@ -15,6 +15,13 @@ class WorkerProtocolTests(unittest.TestCase):
         message = parse_message('{"command":"status"}')
         self.assertEqual(message["command"], "status")
 
+    def test_stream_requires_speech_and_profile(self):
+        parse_message('{"command":"stream","text":"Hello","profile_id":"voice"}')
+        for message in ('{"command":"stream","text":"Hello"}',
+                        '{"command":"stream","profile_id":"voice"}'):
+            with self.assertRaises(WorkerProtocolError):
+                parse_message(message)
+
     def test_prepare_requires_a_profile_without_text(self):
         message = parse_message('{"command":"prepare","profile_id":"voice"}')
         self.assertEqual(message["profile_id"], "voice")

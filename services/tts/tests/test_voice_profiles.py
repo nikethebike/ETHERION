@@ -16,10 +16,20 @@ class VoiceProfilesTests(unittest.TestCase):
     def test_loads_all_selected_profiles(self):
         profiles = load_profiles()
 
-        self.assertEqual(len(profiles), 3)
+        self.assertEqual(len(profiles), 4)
         self.assertIn("etherion_male_02", profiles)
         self.assertIn("eleonora_female_02", profiles)
         self.assertIn("etherion_clone_01", profiles)
+
+    def test_primary_uses_selected_recording(self):
+        with patch("voice_profiles.DATA_DIR", Path.cwd()):
+            primary = [p for p in load_profiles().values() if p.role == "primary_assistant"]
+        self.assertEqual(len(primary), 1)
+        profile = primary[0]
+        self.assertEqual(profile.profile_id, "etherion_clone_02")
+        self.assertEqual(profile.generation_method, "voice_clone")
+        self.assertEqual(profile.audio_path, Path.cwd() / "voices/cloned/etherion_clone_test.wav")
+        self.assertEqual(profile.sample_text, "Система готова к работе. Чем я могу вам помочь?")
 
     def test_profile_paths_use_configured_data_root(self):
         with tempfile.TemporaryDirectory() as directory:

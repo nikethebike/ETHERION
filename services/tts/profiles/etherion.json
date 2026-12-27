@@ -1,7 +1,7 @@
 {
   "profile_id": "etherion_male_02",
   "name": "ETHERION",
-  "role": "primary_assistant",
+  "role": "alternative_assistant",
   "language": "Russian",
   "gender": "male",
   "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",

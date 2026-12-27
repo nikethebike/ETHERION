@@ -17,6 +17,8 @@ class StreamingSpeechPipeline:
         synthesizer: SpeechSynthesizer,
         audio_output: AudioOutput,
         queue_size: int = 2,
+        *,
+        split_clauses: bool = False,
     ) -> None:
         if isinstance(queue_size, bool) or not isinstance(queue_size, int):
             raise ValueError("queue_size must be an integer")
@@ -27,6 +29,7 @@ class StreamingSpeechPipeline:
         self._synthesizer = synthesizer
         self._audio_output = audio_output
         self._queue_size = queue_size
+        self._split_clauses = split_clauses
 
     async def run(self, fragments: AsyncIterator[str]) -> None:
         """Stream text fragments through sentence synthesis and playback."""
@@ -75,7 +78,7 @@ class StreamingSpeechPipeline:
         fragments: AsyncIterator[str],
         sentence_queue: asyncio.Queue[str | None],
     ) -> None:
-        splitter = SentenceSplitter()
+        splitter = SentenceSplitter(split_clauses=self._split_clauses)
 
         async for fragment in fragments:
             for sentence in splitter.feed(fragment):
@@ -98,13 +101,20 @@ class StreamingSpeechPipeline:
                 await audio_queue.put(None)
                 return
 
-            audio = await self._synthesizer.synthesize(sentence)
-            await audio_queue.put(audio)
+            stream = getattr(self._synthesizer, "synthesize_into", None)
+            if stream is not None:
+                await stream(sentence, audio_queue.put)
+            else:
+                await audio_queue.put(await self._synthesizer.synthesize(sentence))
 
     async def _play_audio(
         self,
         audio_queue: asyncio.Queue[AudioBuffer | None],
     ) -> None:
+        play_queue = getattr(self._audio_output, "play_queue", None)
+        if play_queue is not None:
+            await play_queue(audio_queue)
+            return
         while True:
             audio = await audio_queue.get()
 

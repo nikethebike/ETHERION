@@ -37,12 +37,19 @@ The command plays sound on the default output device. Use --base-url, --model or
 
 For microphone-free testing, run the root pytest suite. To include the local server test, set ETHERION_RUN_LIVE_TESTS=1. That test uses a simulated synthesizer and output device.
 
+## CUDA acceleration and partial audio
+
+For VoiceDesign, add `--stream-audio` to the CLI to send 16 kHz PCM packets over the worker pipe without intermediate WAV files. The first 16 frames hold 1.28 seconds of audio, with two frames of lookahead. On long utterances the remainder after the first 300 frames is available at the end of synthesis. Streaming also allows splitting longer sentences at clause boundaries. Cloned voices send PCM packets once each complete phrase has been synthesized and checked. Omit the option for WAV output.
+
+The 1.7B VoiceDesign model uses CUDA graphs by default. Set `ETHERION_TTS_CUDA_GRAPHS` to `0` for standard Qwen, `predictor` for the code predictor alone or `1` for both graphs. Restart the worker after changing the setting. The first generation incurs capture overhead. FP16 rounding can change the output in full mode. See [measurements and reproduction steps](../../docs/development/tts-performance.md).
+
 ## Local data
 
 Set ETHERION_DATA_DIR to an absolute directory to override the data root. On Windows the worker first looks for an existing ETHERION-DATA directory at the root of the project drive. Otherwise it uses ETHERION-DATA in the user home directory.
 
 - If models/huggingface exists under the data root, the worker uses it as the default Hugging Face cache. Explicit HF_HOME and HF_HUB_CACHE settings take priority.
 - Generated audio goes to voices/generated under the data root. ETHERION_TTS_OUTPUT_DIR overrides the output location.
+- The default `etherion_clone_02` voice uses `voices/cloned/etherion_clone_test.wav` under the data root. A missing recording raises an error.
 - The etherion_male_02 and eleonora_female_02 profiles use VoiceDesign. Their example WAV files are optional.
 - The etherion_clone_01 profile needs voices/sourse/sample_24k.wav and its matching transcript. The spelling of sourse preserves the existing filesystem layout. Only use recordings you have permission to use.
 - Worker status lists profiles with the required reference audio. Model weights and GPU readiness are checked during synthesis.

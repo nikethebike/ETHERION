@@ -1,3 +1,5 @@
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -75,6 +77,23 @@ class TTSWorkerTests(unittest.TestCase):
             response["data"]["available_profiles"],
             ["eleonora_female_02", "etherion_male_02"],
         )
+
+    def test_stream_returns_ordered_packets_then_end_for_same_request(self):
+        def send(text, profile, emit):
+            emit(bytes([1, 2]))
+            emit(bytes([3, 4]))
+
+        self.engine.stream.side_effect = send
+        self.worker.output = io.StringIO()
+        end = self.worker.handle({
+            "command": "stream", "request_id": "stream-1",
+            "text": "Test", "profile_id": "etherion_male_02",
+        })
+        packets = [json.loads(line) for line in self.worker.output.getvalue().splitlines()]
+        self.assertEqual([p["data"]["pcm"] for p in packets], ["AQI=", "AwQ="])
+        self.assertTrue(all(p["request_id"] == "stream-1" for p in packets + [end]))
+        self.assertEqual(end["data"], {"done": True})
+        self.engine.generate.assert_not_called()
 
     def test_synthesize_uses_requested_profile(self):
         response = self.worker.handle({

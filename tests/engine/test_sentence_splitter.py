@@ -112,3 +112,19 @@ def test_long_token_is_bounded_and_preserved():
     chunks = splitter.feed(text) + splitter.flush()
     assert "".join(chunks) == text
     assert all(len(chunk) <= 8 for chunk in chunks)
+
+
+def test_streaming_clause_boundary_requires_whitespace_and_enough_text():
+    splitter = SentenceSplitter(split_clauses=True)
+    prefix = "Да, измерено в г. Москве на дистанции 12,5 метра,"
+    assert splitter.feed(prefix) == []
+    assert splitter.feed(" теперь проверим ещё раз.") == [prefix]
+    assert splitter.flush() == ["теперь проверим ещё раз."]
+    assert SentenceSplitter().feed(prefix + " далее") == []
+
+
+def test_clause_split_preserves_time_and_semicolon():
+    splitter = SentenceSplitter(split_clauses=True)
+    prefix = "Последний поезд отправляется ровно в 17:45;"
+    assert splitter.feed(prefix + " завтра") == [prefix]
+    assert splitter.flush() == ["завтра"]

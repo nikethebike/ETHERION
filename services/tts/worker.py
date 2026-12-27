@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import sys
 from contextlib import redirect_stdout
@@ -23,6 +24,7 @@ class TTSWorker:
         self.engine = TTSEngine()
         self.profiles = load_profiles()
         self.running = True
+        self.output = sys.stdout
 
     def handle(self, message: dict[str, Any]) -> dict[str, Any]:
         command = message["command"]
@@ -45,6 +47,17 @@ class TTSWorker:
         if command == "prepare":
             self.engine.prepare(message["profile_id"])
             return make_response(request_id, success=True, data={"model_loaded": True})
+
+        if command == "stream":
+            def emit(pcm):
+                packet = make_response(
+                    request_id, success=True,
+                    data={"pcm": base64.b64encode(pcm).decode("ascii")},
+                )
+                print(encode_message(packet), file=self.output, flush=True)
+
+            self.engine.stream(message["text"], message["profile_id"], emit)
+            return make_response(request_id, success=True, data={"done": True})
 
         if command == "synthesize":
             profile_id = message["profile_id"]

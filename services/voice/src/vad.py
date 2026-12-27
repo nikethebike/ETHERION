@@ -36,6 +36,10 @@ class EnergyVAD:
         self._calibrated = False
 
     @property
+    def calibrated(self) -> bool:
+        return self._calibrated
+
+    @property
     def state(self) -> VADState:
         return self._state
 

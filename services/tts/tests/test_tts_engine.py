@@ -101,6 +101,27 @@ class TTSEngineTests(unittest.TestCase):
         )
         self.fake_model.generate_voice_design.assert_called_once()
 
+    def test_primary_clone_stream_uses_reference_and_skips_design_hook(self):
+        profile = self.engine._profiles["etherion_clone_02"]
+        self.engine._profiles[profile.profile_id] = replace(profile, audio_path=self.reference)
+        packets = []
+        self.engine.stream("Проверка.", profile.profile_id, packets.append)
+        self.fake_model.create_voice_clone_prompt.assert_called_once_with(
+            ref_audio=str(self.reference), ref_text=profile.sample_text,
+        )
+        self.fake_model.generate_voice_design.assert_not_called()
+        self.fake_model.model.talker.register_forward_hook.assert_not_called()
+        self.assertEqual(len(b"".join(packets)), 4800)
+
+    def test_missing_primary_reference_does_not_substitute_another_voice(self):
+        profile = self.engine._profiles["etherion_clone_02"]
+        self.engine._profiles[profile.profile_id] = replace(
+            profile, audio_path=self.output_dir / "missing.wav"
+        )
+        with self.assertRaisesRegex(TTSEngineError, "Missing voice clone reference"):
+            self.engine.prepare(profile.profile_id)
+        self.mock_loader.assert_not_called()
+
     def test_voice_clone_uses_fp32(self):
         self.engine.generate(
             "Тест клонирования.",
@@ -121,12 +142,28 @@ class TTSEngineTests(unittest.TestCase):
             "etherion_clone_01",
         )
 
-        self.fake_model.generate_voice_clone.assert_called_once_with(
-            text="Проверка клонированного голоса.",
-            language=profile.language,
-            ref_audio=str(profile.audio_path),
-            ref_text=profile.sample_text,
+        self.fake_model.create_voice_clone_prompt.assert_called_once_with(
+            ref_audio=str(profile.audio_path), ref_text=profile.sample_text,
         )
+        kwargs = self.fake_model.generate_voice_clone.call_args.kwargs
+        self.assertIs(kwargs["voice_clone_prompt"], self.fake_model.create_voice_clone_prompt.return_value)
+        self.assertEqual(kwargs["language"], profile.language)
+        # 31 characters allow 15.5 s, rounded up to 194 frames plus two.
+        self.assertEqual(kwargs["max_new_tokens"], 196)
+
+    def test_short_clone_has_a_bounded_token_budget(self):
+        self.engine.generate("Hello", "etherion_clone_01")
+        self.assertEqual(self.fake_model.generate_voice_clone.call_args.kwargs["max_new_tokens"], 190)
+
+    def test_reference_is_reused_until_changed_or_closed(self):
+        for _ in range(2):
+            self.engine.generate("Hello", "etherion_clone_01")
+        self.fake_model.create_voice_clone_prompt.assert_called_once()
+        self.reference.write_bytes(b"new")
+        self.engine.generate("Hello", "etherion_clone_01")
+        self.assertEqual(self.fake_model.create_voice_clone_prompt.call_count, 2)
+        self.engine.close()
+        self.assertIsNone(self.engine._clone_prompt)
 
     def test_voice_clone_rejects_abnormally_long_audio(self):
         self.fake_model.generate_voice_clone.return_value = (

@@ -1,11 +1,13 @@
 import asyncio
 import threading
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import sounddevice as sd
 
 from .config import VoiceConfig
+from .vad import EnergyVAD
+from .vad_types import VADEventType
 from .voice_types import AudioBuffer
 
 
@@ -29,10 +31,60 @@ class SoundDeviceAudioInput:
         config: VoiceConfig | None = None,
         device_id: int | str | None = None,
         stream_factory: Callable[..., Any] | None = None,
+        filter_frame: Callable[[bytes], bytes] | None = None,
     ) -> None:
+        self._filter_frame = filter_frame
         self._config = config or VoiceConfig()
         self._device_id = device_id
         self._stream_factory = stream_factory or sd.RawInputStream
+
+    async def utterances(
+        self, detector: EnergyVAD, *, on_ready: Callable[[], None] | None = None
+    ) -> AsyncIterator[tuple[float, AudioBuffer]]:
+        """Yield speech onset time and audio. Keep capturing while ASR runs."""
+        loop = asyncio.get_running_loop()
+        frames = 16_000 * detector.config.frame_duration_ms // 1000
+        queue = asyncio.Queue(maxsize=2000 // detector.config.frame_duration_ms)
+
+        def enqueue(timestamp, data):
+            if queue.full():
+                # Never splice a command across a dropped section.
+                while not queue.empty():
+                    queue.get_nowait()
+                data = None
+            queue.put_nowait((timestamp, data))
+
+        def callback(indata, count, timing, status):
+            data = None if status or count != frames else bytes(indata)
+            loop.call_soon_threadsafe(enqueue, loop.time(), data)
+
+        try:
+            with self._stream_factory(
+                samplerate=16_000, channels=1, dtype="int16", device=self._device_id,
+                blocksize=frames, callback=callback,
+            ):
+                started = loop.time()
+                while True:
+                    try:
+                        timestamp, data = await asyncio.wait_for(queue.get(), timeout=2)
+                    except TimeoutError as error:
+                        raise AudioCaptureTimeout("Microphone stopped sending frames") from error
+                    if data is None:
+                        detector.reset()
+                        continue
+                    if self._filter_frame is not None:
+                        data = self._filter_frame(data)
+                    was_ready = detector.calibrated
+                    events = detector.process_frame(data)
+                    if on_ready is not None and not was_ready and detector.calibrated:
+                        on_ready()
+                    for event in events:
+                        if event.event_type is VADEventType.SPEECH_STARTED:
+                            started = timestamp
+                        elif event.audio is not None:
+                            yield started, event.audio
+        except sd.PortAudioError as error:
+            raise AudioInputDeviceError(str(error)) from error
 
     async def capture(self, max_duration_seconds: int) -> AudioBuffer:
         self._validate_duration(max_duration_seconds)

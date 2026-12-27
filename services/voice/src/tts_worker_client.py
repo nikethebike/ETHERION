@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import uuid
 from collections import deque
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -109,11 +111,8 @@ class QwenTTSWorkerClient:
             await self._start_unlocked()
             await self._request_unlocked("prepare", profile_id=profile_id)
 
-    async def synthesize(
-        self,
-        text: str,
-        profile_id: str,
-    ) -> Path:
+    @staticmethod
+    def _validate_speech(text: str, profile_id: str) -> None:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text must not be empty")
 
@@ -123,6 +122,18 @@ class QwenTTSWorkerClient:
         if not isinstance(profile_id, str) or not profile_id.strip():
             raise ValueError("profile_id must not be empty")
 
+    async def stream(self, text: str, profile_id: str, emit: Callable[[bytes], Awaitable[None]]) -> None:
+        self._validate_speech(text, profile_id)
+        async with self._lock:
+            await self._start_unlocked()
+            await self._request_unlocked("stream", text=text, profile_id=profile_id, emit=emit)
+
+    async def synthesize(
+        self,
+        text: str,
+        profile_id: str,
+    ) -> Path:
+        self._validate_speech(text, profile_id)
         async with self._lock:
             await self._start_unlocked()
             data = await self._request_unlocked(
@@ -220,6 +231,7 @@ class QwenTTSWorkerClient:
     async def _request_unlocked(
         self,
         command: str,
+        emit: Callable[[bytes], Awaitable[None]] | None = None,
         **payload: Any,
     ) -> dict[str, Any]:
         process = self._process
@@ -245,10 +257,25 @@ class QwenTTSWorkerClient:
             process.stdin.write(encoded)
             await process.stdin.drain()
 
-            raw_response = await asyncio.wait_for(
-                process.stdout.readline(),
-                timeout=self._config.request_timeout_seconds,
-            )
+            received = False
+            while True:
+                raw_response = await asyncio.wait_for(
+                    process.stdout.readline(),
+                    timeout=self._config.request_timeout_seconds,
+                )
+                data = await self._parse_response(process, raw_response, request_id)
+                if emit is None:
+                    return data
+                if data.get("done") is True and received:
+                    return data
+                try:
+                    chunk = base64.b64decode(data["pcm"], validate=True)
+                    if not chunk or len(chunk) % 2:
+                        raise ValueError("Invalid PCM16 length")
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise TTSWorkerProtocolError("Invalid streaming audio packet") from exc
+                await emit(chunk)
+                received = True
 
         except asyncio.CancelledError:
             # A late reply would otherwise be consumed by the next request.
@@ -267,6 +294,13 @@ class QwenTTSWorkerClient:
                 "Connection to TTS worker was lost."
             ) from exc
 
+        except Exception:
+            # Callback failures and invalid packets can leave unread frames.
+            if emit is not None and self._process is process:
+                await self._terminate_unlocked(process)
+            raise
+
+    async def _parse_response(self, process, raw_response: bytes, request_id: str) -> dict[str, Any]:
         if not raw_response:
             return_code = process.returncode
             stderr = "\n".join(self._stderr_lines)

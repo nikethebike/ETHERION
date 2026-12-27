@@ -60,6 +60,15 @@ class BlockingOutputStream(FakeOutputStream):
 
 class AudioOutputTests(unittest.IsolatedAsyncioTestCase):
 
+    async def test_reference_tracks_writes_including_partial_last_frame(self):
+        chunks = []
+        stream = FakeOutputStream()
+        output = SoundDeviceAudioOutput(stream_factory=lambda **kwargs: stream, reference=chunks.append)
+        audio = AudioBuffer(bytes(1280) + b"ab")
+        await output.play(audio)
+        self.assertEqual(list(map(len, chunks)), [640, 640, 2])
+        self.assertEqual(b"".join(chunks), audio.data)
+
     async def test_plays_pcm_audio(self):
         streams = []
 
@@ -197,6 +206,37 @@ class AudioOutputTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(AudioPlaybackError, "drain failed"):
             await output.play(AudioBuffer(data=b"ab" * 160))
         self.assertTrue(stream.closed)
+
+    async def test_queue_uses_one_device_and_drains_once(self):
+        writes = []
+        class Device(FakeOutputStream):
+            def write(self, data):
+                writes.append(data)
+
+            def stop(self, ignore_errors=True):
+                writes.append("drain")
+
+        queue = asyncio.Queue()
+        for data in (b"ab", b"cd"):
+            queue.put_nowait(AudioBuffer(data=data))
+        queue.put_nowait(None)
+        output = SoundDeviceAudioOutput(stream_factory=Device)
+        await asyncio.wait_for(output.play_queue(queue), 2)
+        self.assertEqual(writes, [b"ab", b"cd", "drain"])
+
+    async def test_stop_while_waiting_for_more_pcm(self):
+        device = FakeOutputStream()
+        output = SoundDeviceAudioOutput(stream_factory=lambda **kw: device)
+        queue = asyncio.Queue()
+        queue.put_nowait(AudioBuffer(data=b"ab"))
+        task = asyncio.create_task(output.play_queue(queue))
+        async with asyncio.timeout(2):
+            while device.written_data is None:
+                await asyncio.sleep(0.01)
+            await output.stop()
+            await task
+        self.assertTrue(device.aborted)
+        self.assertTrue(device.closed)
 
     async def test_stop_without_active_playback_is_safe(self):
         output = SoundDeviceAudioOutput(
