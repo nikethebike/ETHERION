@@ -88,3 +88,5 @@ build/
 *.mp3
 /ETHERION-DATA/
 **/memory/personal.sqlite3*
+**/logs/desktop.jsonl
+**/config/audio-outputs.json

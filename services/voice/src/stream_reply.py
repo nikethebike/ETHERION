@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from etherion_conversation import MemoryStore
 from etherion_engine import LlamaCppProvider, ProviderError
+from services.agent.desktop import APPS, DesktopSession
+from services.agent.media import MediaSession, load_names
 from services.tts.tts_paths import DATA_DIR
 
 from .acknowledgements import FAREWELL, PHRASES, prepare_acknowledgements
@@ -24,7 +26,14 @@ async def speak(
     prompt: str | None, base_url: str, model: str, profile: str,
     stream_audio: bool = False, *, microphone: bool = False, check_wake: bool = False,
     press_to_talk: bool = False, barge_in: bool = False, no_memory: bool = False,
+    apps: set[str] | None = None, media: bool = False,
 ) -> None:
+    desktop = None
+    if apps is not None and not check_wake:
+        from services.agent.windows import WindowsDesktop
+
+        desktop = DesktopSession(WindowsDesktop(), apps, DATA_DIR / "logs" / "desktop.jsonl")
+        print("Разрешённые приложения:", ", ".join(sorted(desktop.allowed)), flush=True)
     echo = None
     if barge_in:
         from .echo import EchoSuppressor
@@ -45,19 +54,29 @@ async def speak(
             await listen(source, recognizer, report, on_standby=report_standby)
             return
 
+    output = SoundDeviceAudioOutput(reference=echo.reference) if echo else SoundDeviceAudioOutput()
+    media_session = None
+    if media:
+        try:
+            from services.agent.windows_media import WindowsMedia
+        except ImportError as error:
+            raise SystemExit("Install services/voice/requirements-media.txt to use --media") from error
+        media_session = MediaSession(
+            WindowsMedia(output.prepare_route), DATA_DIR / "logs" / "desktop.jsonl",
+            names=load_names(DATA_DIR / "config" / "audio-outputs.json"),
+        )
     provider = LlamaCppProvider(base_url=base_url, model=model)
 
     async with QwenTTSWorkerClient() as client:
         await client.prepare(profile)
         synth = QwenSpeechSynthesizer(client, profile_id=profile, stream_audio=stream_audio)
-        output = SoundDeviceAudioOutput(reference=echo.reference) if echo else SoundDeviceAudioOutput()
         pipeline = StreamingSpeechPipeline(synth, output, split_clauses=stream_audio)
         memory = None
         if not no_memory and urlsplit(base_url).hostname in {"localhost", "127.0.0.1", "::1"}:
             memory = MemoryStore(DATA_DIR / "memory" / "personal.sqlite3")
         else:
             print("Долговременная память отключена.", flush=True)
-        dialogue = Dialogue(provider, pipeline, memory=memory)
+        dialogue = Dialogue(provider, pipeline, memory=memory, desktop=desktop, media=media_session)
         if microphone or press_to_talk:
             replies = cycle(await prepare_acknowledgements(synth)) if microphone else None
 
@@ -65,6 +84,7 @@ async def speak(
 
             async def sign_off() -> None:
                 nonlocal farewell
+                dialogue.cancel_pending()
                 if farewell is None:
                     farewell, = await prepare_acknowledgements(synth, (FAREWELL,))
                 await output.play(farewell)
@@ -87,7 +107,10 @@ async def speak(
             if press_to_talk:
                 await push_to_talk(source, recognizer, respond)
             else:
-                await listen(source, recognizer, respond, barge_in=barge_in, on_standby=sign_off)
+                await listen(
+                    source, recognizer, respond, barge_in=barge_in, on_standby=sign_off,
+                    on_stop=dialogue.cancel_pending,
+                )
             return
 
         if prompt is not None:
@@ -117,6 +140,10 @@ if __name__ == "__main__":
     mode.add_argument("--check-wake", action="store_true", help="Check activation without LLM or TTS")
     parser.add_argument("--barge-in", action="store_true",
                         help="Keep listening during replies with --listen (use headphones)")
+    parser.add_argument("--media", action="store_true", help="Enable Windows playback, volume and output routing")
+    parser.add_argument("--apps", action="store_true", help="Enable registered Windows desktop actions")
+    parser.add_argument("--allow-app", action="append", choices=sorted(APPS),
+                        help="Restrict --apps to these applications. Repeat to select more than one.")
     parser.add_argument("--no-memory", action="store_true", help="Disable personal memory for this session")
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
     parser.add_argument("--model", default="etherion-qwen3-8b")
@@ -124,6 +151,10 @@ if __name__ == "__main__":
     parser.add_argument("--stream-audio", action="store_true",
                         help="Send PCM directly, with early decoding for VoiceDesign")
     args = parser.parse_args()
+    if args.allow_app and not args.apps:
+        parser.error("--allow-app requires --apps")
+    if (args.apps or args.media) and args.check_wake:
+        parser.error("--check-wake cannot run desktop actions")
     if args.barge_in and not args.listen:
         parser.error("--barge-in requires --listen")
     try:
@@ -131,6 +162,7 @@ if __name__ == "__main__":
             args.prompt, args.base_url, args.model, args.profile, args.stream_audio,
             microphone=args.listen, check_wake=args.check_wake, press_to_talk=args.push_to_talk,
             barge_in=args.barge_in, no_memory=args.no_memory,
+            apps=set(args.allow_app or APPS) if args.apps else None, media=args.media,
         ))
     except KeyboardInterrupt:
         print()

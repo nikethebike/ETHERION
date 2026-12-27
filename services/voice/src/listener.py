@@ -40,6 +40,7 @@ async def listen(
     *,
     barge_in: bool = False,
     on_standby: Callable[[], Awaitable[None]] | None = None,
+    on_stop: Callable[[], None] | None = None,
 ) -> None:
     detector = EnergyVAD()
     loop = asyncio.get_running_loop()
@@ -76,6 +77,8 @@ async def listen(
                 ready_at = None
                 intent = _intent_text(request)
                 if intent in _STOP_COMMANDS:
+                    if on_stop is not None:
+                        on_stop()
                     print("Жду «Эфирион» или «Марк»…", flush=True)
                     continue
                 standby = intent in _STANDBY_COMMANDS

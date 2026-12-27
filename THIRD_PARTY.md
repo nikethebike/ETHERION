@@ -4,6 +4,8 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| pycaw и comtypes | Громкость и выбор выхода Windows | [pycaw](https://github.com/AndreMiras/pycaw), [comtypes](https://github.com/enthought/comtypes) |
+| PyWinRT | Управление медиасеансом Windows | [Проект](https://github.com/pywinrt/pywinrt), [версии пакетов](services/voice/requirements-media.txt) |
 | llama.cpp | Локальный сервер генерации текста | [Репозиторий и лицензия](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) |
 | Qwen3-8B GGUF | Модель для примера запуска | [Карточка модели](https://huggingface.co/Qwen/Qwen3-8B-GGUF) |
 | Qwen3-TTS | Библиотека синтеза речи | [Репозиторий](https://github.com/QwenLM/Qwen3-TTS) |

@@ -7,15 +7,6 @@ from uuid import uuid4
 from etherion_conversation import Memory, MemoryStore
 
 
-UPDATE_REPORT = (
-    "Сэр, теперь у меня есть долговременная память. "
-    "По вашей просьбе я запомню ваши предпочтения, привычки и важные события. "
-    "Я вспомню их и после перезапуска. "
-    "Вы можете спросить, что я помню, исправить запись или попросить меня её забыть. "
-    "Я также могу отвечать кратко или подробно. "
-    "Все записи хранятся на вашем компьютере. "
-    "Всегда к вашим услугам, сэр."
-)
 _STYLES = {
     "кратко": "Use one or two concise sentences.",
     "подробно": "Give a detailed explanation with examples when useful.",
@@ -90,8 +81,6 @@ class PersonalMemory:
     def handle(self, text: str) -> str | None:
         text = " ".join(text.split()).strip(" .!?…")
         intent = _normal(text)
-        if intent in {"что нового в эфирионе", "что нового в эферионе", "что нового в эфиреоне"}:
-            return UPDATE_REPORT if self.store else _DISABLED
         topic = _QUESTIONS.get(intent)
         for field in _FIELDS:
             if intent in {f"какой мой {field}", f"какая моя {field}", f"когда мой {field}"}:

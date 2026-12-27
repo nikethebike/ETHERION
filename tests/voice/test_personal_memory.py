@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from etherion_conversation import MemoryStore
 from services.voice.src import stream_reply
 from services.voice.src.dialogue import Dialogue
-from services.voice.src.personal_memory import UPDATE_REPORT
+from services.voice.src.desktop_commands import UPDATE_REPORT
 
 
 class Provider:

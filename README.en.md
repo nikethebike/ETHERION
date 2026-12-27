@@ -76,6 +76,12 @@ In `--listen` mode, say “Марк, объясни радугу”. Start a fol
 
 Standby keeps listening for wake phrases. With `--barge-in` the microphone also stays open during playback. Say “Марк, остановись” to interrupt. Use headphones while echo suppression is experimental. Press `Ctrl+C` to exit.
 
+## Windows applications
+
+Desktop control is opt-in. Add `--apps --allow-app calculator` to an interactive CLI command to restrict actions to Calculator. Say “Марк, открой калькулятор” to launch it. Repeat `--allow-app` to allow more applications. With `--apps` alone, the CLI supports Calculator, Notepad, File Explorer and VS Code. Closing a window requires “Подтверждаю закрытие” in the same session. [Commands and limitations in Russian](docs/development/desktop-actions.md).
+
+Install the [optional Windows audio dependencies](docs/development/media.md) and add `--media` to control volume, playback and the default output. Try “Марк, куда идёт звук?” or “Переключи звук на наушники”.
+
 ## Personal memory
 
 Use “Запомни, мой любимый цвет зелёный” to save a fact, “Что ты помнишь обо мне?” to review it, “Исправь мой любимый цвет на синий” to update it and “Забудь мой любимый цвет” to delete it. In voice standby, start with “Марк” or “Эфирион”. Use “Отвечай кратко” for concise answers or “Отвечай как обычно” to reset that preference.

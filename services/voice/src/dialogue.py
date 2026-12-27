@@ -7,7 +7,11 @@ from contextlib import aclosing
 from etherion_contracts import Message, MessageRole
 from etherion_conversation import MemoryStore
 from etherion_engine import ContextBuilder, LlamaCppProvider
+from services.agent.desktop import DesktopSession
+from services.agent.media import MediaSession
 
+from .desktop_commands import handle_desktop
+from .media_commands import handle_media
 from .personal_memory import PersonalMemory
 from .streaming_pipeline import StreamingSpeechPipeline
 
@@ -20,8 +24,11 @@ class Dialogue:
 
     def __init__(
         self, provider: LlamaCppProvider, pipeline: StreamingSpeechPipeline,
-        *, memory: MemoryStore | None = None,
+        *, memory: MemoryStore | None = None, desktop: DesktopSession | None = None,
+        media: MediaSession | None = None,
     ):
+        self._media = media
+        self._desktop = desktop
         self._memory = PersonalMemory(memory)
         self._provider = provider
         self._pipeline = pipeline
@@ -45,6 +52,13 @@ class Dialogue:
 
     def clear(self) -> None:
         self._turns.clear()
+        self.cancel_pending()
+
+    def cancel_pending(self):
+        if self._media:
+            self._media.cancel()
+        if self._desktop:
+            self._desktop.cancel()
 
     def get_messages(self, conversation_id: str, limit: int | None = None) -> tuple[Message, ...]:
         history = tuple(
@@ -53,7 +67,26 @@ class Dialogue:
         )
         return history if limit is None else history[-limit:]
 
+    async def _speak(self, text: str) -> None:
+        async def spoken():
+            print(text, flush=True)
+            yield text
+
+        await self._pipeline.run(spoken())
+
     async def reply(self, question: str) -> None:
+        result = await handle_media(question, self._media)
+        if result is None:
+            result = await handle_desktop(question, self._desktop)
+        elif self._desktop:
+            self._desktop.cancel()
+        if result is not None:
+            try:
+                await self._speak(result)
+            except BaseException:
+                self.cancel_pending()
+                raise
+            return
         try:
             if self._memory.refresh():
                 self.clear()
@@ -65,11 +98,7 @@ class Dialogue:
             local = "Не удалось обратиться к памяти. Проверьте доступ к каталогу данных."
 
         if local is not None:
-            async def spoken():
-                print(local, flush=True)
-                yield local
-
-            await self._pipeline.run(spoken())
+            await self._speak(local)
             return
 
         user = Message(role=MessageRole.USER, content=question, conversation_id="voice-cli")

@@ -55,10 +55,33 @@ class SoundDeviceAudioOutput:
     ) -> None:
         self._reference = reference
         self._device_id = device_id
+        self._settings = {}
         self._stream_factory = stream_factory or sd.RawOutputStream
         self._play_lock = asyncio.Lock()
         self._generation = 0
         self._current: _Playback | None = None
+
+    def prepare_route(self, name: str):
+        """Check the WASAPI format now. Commit only after Windows verifies the switch."""
+        try:
+            matches = [
+                i for host in sd.query_hostapis() if host["name"] == "Windows WASAPI"
+                for i in host["devices"] if sd.query_devices(i)["max_output_channels"]
+                and sd.query_devices(i)["name"].casefold() == name.casefold()
+            ]
+            if len(matches) != 1:
+                raise OSError("No unique PortAudio output. Refresh the device list by restarting.")
+            settings = sd.WasapiSettings(auto_convert=True)
+            sd.check_output_settings(device=matches[0], channels=1, dtype="int16",
+                                     samplerate=16000, extra_settings=settings)
+        except sd.PortAudioError as error:
+            raise OSError("Output cannot play speech") from error
+
+        def commit():
+            self._device_id = matches[0]
+            self._settings = {"extra_settings": settings}
+
+        return commit
 
     async def play(self, audio: AudioBuffer) -> None:
         if not isinstance(audio, AudioBuffer):
@@ -111,6 +134,7 @@ class SoundDeviceAudioOutput:
                 dtype="int16",
                 device=self._device_id,
                 blocksize=0,
+                **self._settings,
             )
         except Exception as exc:
             raise AudioOutputDeviceError(f"Could not open audio output device: {exc}") from exc
