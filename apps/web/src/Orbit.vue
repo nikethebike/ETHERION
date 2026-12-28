@@ -20,6 +20,8 @@ import {aboveHorizon,civilCatalogue,describeSky,resolveCity,type Observation} fr
 import {useTimeline} from './useTimeline'
 import Earth from './Earth.vue'
 import LaunchCalendar from './LaunchCalendar.vue'
+import SurfaceControls from './SurfaceControls.vue'
+import {useSurface} from './orbitSurface'
 import WeatherControls from './WeatherControls.vue'
 import type {WeatherFrame,LayerState} from './weatherFields'
 const weatherFrame=ref<WeatherFrame>({})
@@ -104,12 +106,30 @@ const pageSize=ref(100)
 watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
+const surface=reactive(useSurface(online,center,now))
+function surfaceCommand(layer:'points'|'heat'|'lights',on:boolean){
+  if(!online.value)return 'Включите сеть в Орбите для загрузки данных.'
+  if(fallback.value)return 'Для этого слоя нужна трёхмерная карта.'
+  if(on){
+    cams.reset()
+    closeSky()
+    selected.value=''
+    following.value=collapsed.value=catalog.value=false
+    scroll.value?.scrollTo(0,0)
+    if(layer==='lights'&&surface.lights)void surface.scan()
+  }
+  surface[layer]=on
+  if(!on)return 'Выключил слой, сэр.'
+  if(layer==='lights')return 'Запрашиваю расположение светофоров в радиусе полутора километров от центра карты. Фазы сигнала неизвестны.'
+  return layer==='heat'?'Включаю тепловую карту спутниковых термоточек.':'Показываю тепловые аномалии. Не все они связаны с пожарами.'
+}
 const cams=reactive(useOrbitCameras(online,center,zoom,seek,goLive,fly,live,now))
 watch(()=>live.value?cams.opened.map(c=>{
   const state=cams.states[c.id]?.state
   if(c.fault)return 'Fintraffic сообщает о возможной неисправности станции.'
   if(state==='unavailable')return 'Не удалось получить снимок с камеры.'
   if(state==='stale')return 'Последний снимок с камеры старше получаса.'
+  if(state==='fallback')return 'Эфир недоступен. Показываю резервный снимок.'
   if(state==='unknown')return 'Не удалось подтвердить время снимка.'
   return ''
 }).find(Boolean):undefined,message=>{
@@ -133,6 +153,7 @@ function openRoad(c:RoadCamera){
   cams.pick(c)
 }
 function cameraCommand(action:CameraAction,signal:AbortSignal){
+  if(action.mode==='project'&&fallback.value)return 'Проекция доступна только на трёхмерной карте.'
   if(action.mode!=='close')enterCameras()
   return cams.command(action,signal)
 }
@@ -416,7 +437,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -549,7 +570,9 @@ function move(e:PointerEvent) {
     <div class="scene" :class="{night}">
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
+        :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
         :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
+        :projection="cams.projected&&cams.media&&!cams.expanded?{station:cams.opened[0],media:cams.media,...cams.calibration}:undefined"
         @road="openRoad" @cluster="(c,h)=>fly(c.point,h)"
         :google-key="googleKey" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
@@ -614,7 +637,7 @@ function move(e:PointerEvent) {
         <button aria-label="Закрыть наблюдение" @click="closeSky();catalog=false"><X/></button>
       </div>
       <div v-else-if="cams.panel" class="find">
-        <Search/><input v-model="cams.filter" type="search" placeholder="Хельсинки, станция, ракурс…" aria-label="Найти камеру"
+        <Search/><input v-model="cams.filter" type="search" placeholder="Город, станция, ракурс…" aria-label="Найти камеру"
           @keydown.enter="cams.ordered.length&&cams.pick(cams.ordered[0])"/>
         <button @click="cams.reset" aria-label="Выключить камеры"><X/></button>
       </div>
@@ -624,9 +647,9 @@ function move(e:PointerEvent) {
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar):0}}/{{keys.length+1}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count:0}}/{{keys.length+4}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
-        <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры Fintraffic · нужна сеть" @click="enterCameras">Камеры</button>
+        <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
       </div>
       <details v-if="!observing" class="virtual">
         <summary>Часы UTC <b>{{utc.replace('T',' ')}}</b><span>{{live?'Сейчас':rate?rate+'×':'Пауза'}}</span></summary>
@@ -651,8 +674,7 @@ function move(e:PointerEvent) {
         <div>{{current.description}}</div>
         <small>{{coords(current.point)}}</small>
       </div>
-      <OrbitCameraPanel v-if="cams.panel" :cams="cams" :live="live" :now="now" @seek="seek" @current="goLive"
-        @finland="cams.open([]);cams.filter='';fly([26,64],2100000)"/>
+      <OrbitCameraPanel v-if="cams.panel" :cams="cams" :live="live" :now="now" :fallback="fallback" @seek="seek" @current="goLive"/>
       <div v-else-if="observing" class="results observing">
         <template v-if="awaitingCity">
           <small>Назовите город или выберите из списка</small>
@@ -691,6 +713,7 @@ function move(e:PointerEvent) {
       </div>
 
       <div v-show="!catalog&&!cams.panel">
+        <SurfaceControls v-if="online&&!fallback" :s="surface" :live="live" @fly="fly"/>
         <div v-if="online" class="group">
           <h3>Отслеживание</h3>
           <div class="layer-row" :class="{on:showStar}" style="--signal:#8cc7f9">

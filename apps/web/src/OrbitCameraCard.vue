@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import {ref,watch,computed} from 'vue'
 import {Maximize2,Minimize2,X} from '@lucide/vue'
-import {cameraTime,camerasAPI,type CameraState,type RoadCamera} from './orbitCameras'
+import {providers,cameraTime,camerasAPI,type CameraState,type RoadCamera} from './orbitCameras'
 import {temperatureAt} from './OrbitCameraTimeline'
 import OrbitCameraPlayer from './OrbitCameraPlayer.vue'
 const props=defineProps<{station:RoadCamera,now:number,live:boolean,big:boolean,index:number}>()
-const emit=defineEmits<{close:[],expand:[],state:[state:CameraState,stamp:number,temperature?:number]}>()
+const emit=defineEmits<{preset:[id:string],media:[frame?:HTMLImageElement|HTMLVideoElement],close:[],expand:[],state:[state:CameraState,stamp:number,temperature?:number]}>()
 const preset=ref(props.station.views[0]),labels=ref<Record<string,string>>({})
+watch(preset,id=>emit('preset',id))
 const readings=ref<[number,number][]>([]),meteo=ref<number>(),stamp=ref(0)
 const temperature=computed(()=>temperatureAt(readings.value,stamp.value))
 const tick=computed(()=>Math.floor(props.now/600000))
 watch(tick,async(_,__,cleanup)=>{
+  if(props.station.provider!=='fintraffic')return
   const job=new AbortController()
   cleanup(()=>job.abort())
   const path='/'+props.station.id
@@ -40,8 +42,8 @@ function status(state:CameraState,time:number){
       </button>
       <button aria-label="Закрыть камеру" @click="emit('close')"><X :size="18"/></button>
     </div>
-    <OrbitCameraPlayer :preset="preset" :now="now" :live="live" @state="status"/>
-    <div class="camera-data">
+    <OrbitCameraPlayer :preset="preset" :now="now" :live="live" @state="status" :hls="station.type==='hls'" :foreign="station.provider!=='fintraffic'" @media="emit('media',$event)"/>
+    <div class="camera-data" v-if="station.provider==='fintraffic'">
       <select v-model="preset" aria-label="Ракурс камеры">
         <option v-for="id in station.views" :key="id" :value="id">{{id}} · {{labels[id]||'Ракурс '+id.slice(-2)}}</option>
       </select>
@@ -49,9 +51,10 @@ function status(state:CameraState,time:number){
       <span v-else>Нет замера температуры</span>
     </div>
     <div class="credits">
-      <a href="https://www.digitraffic.fi/en/road-traffic/#weather-cameras" target="_blank" rel="noopener noreferrer">Fintraffic / Digitraffic</a>
-      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
-      <span>{{station.fault?'Сбой станции':'Снимки · ~10 мин'}}</span>
+      <a :href="providers[station.provider].url" target="_blank" rel="noopener noreferrer">{{providers[station.provider].name}}</a>
+      <a v-if="station.provider==='fintraffic'" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+      <span v-if="station.provider!=='fintraffic'">{{station.id}}</span>
+      <span v-else>{{station.fault?'Сбой станции':'Снимки · ~10 мин'}}</span>
     </div>
   </div>
 </template>

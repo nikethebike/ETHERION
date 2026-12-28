@@ -3,9 +3,12 @@ import asyncio
 import time
 from aiohttp import ClientError, web
 from .camera_providers.fintraffic import Fintraffic, SOURCE
+from .camera_providers.international import International, SOURCES, stream_url
 
 
 def register_cameras(app):
+    international = International()
+    app.on_cleanup.append(international.close)
     provider = Fintraffic()
     app.on_cleanup.append(provider.close)
     prefix = "/api/orbit/cameras"
@@ -15,18 +18,31 @@ def register_cameras(app):
         code = request.match_info.get("id", "")
         action = request.match_info.get("action", "")
         if code == "providers":
-            return web.json_response({"rows": [SOURCE]})
+            return web.json_response({"rows": [SOURCE, *SOURCES.values()]})
         if code == "health":
             return web.json_response({"checked": len(health), "presets": health})
         preset = ""
         try:
-            catalog = await provider.stations()
+            name = ({"NO-": "vegvesen", "GB-": "tfl"}.get(code[:3], "fintraffic")
+                    if code else request.query.get("provider", "fintraffic"))
+            if name not in SOURCES and name != "fintraffic":
+                raise web.HTTPNotFound()
+            source = SOURCES.get(name, SOURCE)
+            foreign = name in SOURCES
+            catalog = await international.stations(name) if foreign else await provider.stations()
             if not code:
-                return web.json_response({"rows": list(catalog.values()), "source": SOURCE})
-            station = catalog.get(code[:6])
+                return web.json_response({"rows": list(catalog.values()), "source": source})
+            station = catalog.get(code if foreign else code[:6])
             if not station or (code != station["id"] and code not in station["views"]):
                 raise web.HTTPNotFound()
             preset = code if len(code) > 6 else station["views"][0]
+            if foreign:
+                if not action:
+                    return web.json_response({**station, "labels": {code: station["name"]}, "source": source})
+                if action == "stream" and station["type"] == "hls":
+                    return web.json_response({"type": "hls", "id": code, "url": stream_url(code)})
+                if action in ("history", "weather") or "at" in request.query:
+                    raise web.HTTPNotFound()
             if not action:
                 return web.json_response({**station, **await provider.details(station["id"]), "source": SOURCE})
             if action == "stream":
@@ -43,13 +59,16 @@ def register_cameras(app):
                                       or not now-86400000 <= int(value) <= now):
                 raise web.HTTPBadRequest()
             archived = value is not None
-            body, stamp = await provider.frame(preset, int(value) if archived else None,
-                                               request.query.get("thumbnail") == "1")
+            if foreign:
+                body, stamp = await international.frame(code)
+            else:
+                body, stamp = await provider.frame(preset, int(value) if archived else None,
+                                                   request.query.get("thumbnail") == "1")
             status = "archive" if archived else "unknown" if not stamp else "stale" if now-stamp>1800000 else "snapshot"
             if not archived:
                 health[preset] = {"checked": now, "status": status, "captured": stamp}
             return web.Response(body=body, content_type="image/jpeg", headers={
-                "X-Camera-Preset": preset, "X-Camera-Source": SOURCE["id"],
+                "X-Camera-Preset": preset, "X-Camera-Source": source["id"],
                 "X-Camera-State": status, "X-Camera-Time": str(stamp or ""),
                 "X-Content-Type-Options": "nosniff"})
         except LookupError as exc:

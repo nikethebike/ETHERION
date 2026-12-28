@@ -8,8 +8,11 @@ import type {StarFrame} from './useStarlink'
 import {trafficMarkers} from './traffic'
 let vehicles:ReturnType<typeof trafficMarkers>|undefined
 import Space from './Space.vue'
+import {mountProjection,type CameraProjection} from './OrbitCameraProjection'
 import OrbitCameraLayer from './OrbitCameraLayer.vue'
 import type {RoadCamera} from './orbitCameras'
+import SurfaceScene from './SurfaceScene.vue'
+import type {SurfaceFrame} from './orbitSurface'
 import WeatherScene from './WeatherScene.vue'
 import type {WeatherFrame,LayerState} from './weatherFields'
 import {bodies,bodyCenter,unit} from './space'
@@ -17,6 +20,8 @@ import {shallowRef} from 'vue'
 import {atlasLayers,type Weather,type Front} from './atlasLayers'
 
 const props=defineProps<{
+  surface?:SurfaceFrame
+  projection?:CameraProjection
   cameras?:RoadCamera[],openCameras:string[]
   constellation?:StarFrame
   frame:WeatherFrame
@@ -25,6 +30,7 @@ const props=defineProps<{
 }>()
 const emit=defineEmits<{
   road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
+  surfaceFly:[point:Point,height:number]
   star:[id:string]
   weatherState:[key:keyof LayerState,value:string]
   google:[message:string]
@@ -569,7 +575,17 @@ onMounted(()=>{
   script.onerror=()=>{if(!disposed) emit('fallback')}
   document.head.appendChild(script)
 })
+let stageProjection:ReturnType<typeof mountProjection>|undefined
+watch([mountedViewer,()=>props.projection],([v,next],[,prev])=>{
+  if(v&&next&&stageProjection&&prev?.media===next.media&&prev.station.id===next.station.id){
+    stageProjection.update(next)
+    return
+  }
+  stageProjection?.close()
+  stageProjection=v&&next?mountProjection(v,next):undefined
+})
 onBeforeUnmount(()=>{
+  stageProjection?.close()
   document.removeEventListener('visibilitychange',visibilityChanged)
   clearTimeout(idleTimer)
   atlas?.reset()
@@ -586,7 +602,9 @@ onBeforeUnmount(()=>{
   <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>
-  <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!distant" :viewer="mountedViewer" :stations="cameras"
+  <SurfaceScene v-if="mountedViewer&&online&&surface&&!distant" :viewer="mountedViewer" :frame="surface"
+    @fly="(p,h)=>emit('surfaceFly',p,h)"/>
+  <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!projection&&!distant" :viewer="mountedViewer" :stations="cameras"
     :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
   <small v-if="googleVisible" class="google">Google Maps</small>
   <small v-else-if="!distant" class="source">{{modelStatus || (imagery+terrain+(loading?' · Загрузка…':''))}}</small>

@@ -4,6 +4,11 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| NASA FIRMS, NASA LANCE / EOSDIS | Термоточки VIIRS NOAA-20, фильтрация и агрегация на карте | [Данные FIRMS](https://firms.modaps.eosdis.nasa.gov/active_fire/) |
+| © OpenStreetMap contributors | Расположение светофоров через Overpass | [ODbL и атрибуция](https://www.openstreetmap.org/copyright) |
+| Statens vegvesen | Снимки и опубликованные HLS-потоки дорожных камер Норвегии | [Каталог и условия NLOD](https://dataut.vegvesen.no/dataset/webkamera) |
+| Powered by TfL Open Data | Лондонские дорожные камеры JamCam | [Условия TfL](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) |
+| hls.js | Воспроизведение HLS | [Apache 2.0](https://github.com/video-dev/hls.js/blob/master/LICENSE) |
 | Fintraffic / Digitraffic | Каталог дорожных камер Финляндии, фотографии и температура воздуха. Названия станций отформатированы, снимки и замеры сопоставлены по времени | [Источник](https://www.digitraffic.fi/en/road-traffic/#weather-cameras) · [Условия](https://www.digitraffic.fi/en/terms-of-service/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | GeoNames | Локальный индекс населённых пунктов для «Орбиты» | [Выгрузки GeoNames](https://download.geonames.org/export/dump/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Описание изменений](services/voice/src/data/README.md) |
 | Vue, TypeScript, Vite, Playwright, Lucide | Веб-клиент и тесты | [Список пакетов](apps/web/package.json), [версии и лицензии](apps/web/package-lock.json) |
