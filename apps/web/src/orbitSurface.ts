@@ -1,9 +1,22 @@
 import {computed,ref,shallowRef,watch,onUnmounted,type Ref} from 'vue'
+import {useRoads,type Sensor,type Port} from './orbitRoads'
 import type {Point} from './orbit'
+import {geoDistance} from 'd3-geo'
 
 export type Fire=[lon:number,lat:number,mw:number,time:number,confidence:string]
 export type Signal=[lon:number,lat:number,id:number,kind:string]
-export type SurfaceFrame={fires:Fire[],signals:Signal[],heat:boolean,points:boolean}
+export type SurfaceFrame={sensors:Sensor[],ports:Port[],measured:number,fires:Fire[],signals:Signal[],heat:boolean,points:boolean,labels:boolean}
+export function fireArea(fire:Fire,rows:Fire[]){
+  const origin:Point=[fire[0],fire[1]]
+  let count=0,peak=0,latest=0
+  for(const [lon,lat,mw,time] of rows){
+    if(Math.abs(lat-fire[1])>.046||geoDistance(origin,[lon,lat])*6371>5)continue
+    count++
+    peak=Math.max(peak,mw)
+    latest=Math.max(latest,time)
+  }
+  return {count,peak,latest}
+}
 export const surfaceTime=(t:number)=>new Date(t).toISOString().slice(5,16).replace('T',' ')+' UTC'
 export const ramp=['#db3930','#ff6334','#ff9d28','#ffca4b','#fff7ad']
 export const fireColor=(mw:number)=>ramp[mw>=200?4:mw>=50?3:mw>=10?2:mw>=3?1:0]
@@ -15,20 +28,21 @@ async function request(path:string,signal:AbortSignal){
   return r.json()
 }
 
-export function useSurface(online:Ref<boolean>,center:Ref<Point>,now:Ref<number>){
-  const points=ref(false),heat=ref(false),lights=ref(false)
+export function useSurface(online:Ref<boolean>,center:Ref<Point>,now:Ref<number>,live:Ref<boolean>){
+  const roads=useRoads(online,live)
+  const points=ref(false),heat=ref(false),lights=ref(false),labels=ref(true)
   const hours=ref(24),minimum=ref(0),reliable=ref(false)
   const records=shallowRef<Fire[]>([]),signals=shallowRef<Signal[]>([])
   const area=ref<Point>(),limited=ref(false),latest=ref(0)
   const fireStatus=ref(''),signalStatus=ref('')
   const active=computed(()=>points.value||heat.value)
-  const count=computed(()=>Number(points.value)+Number(heat.value)+Number(lights.value))
+  const count=computed(()=>Number(points.value)+Number(heat.value)+Number(lights.value)+Number(roads.traffic.enabled.value)+Number(roads.borders.enabled.value))
   const minute=computed(()=>Math.floor(now.value/60000)*60000)
   const fires=computed(()=>{
     const end=minute.value,start=end-hours.value*3600000
     return records.value.filter(f=>f[3]<=end&&f[3]>start&&f[2]>=minimum.value&&(!reliable.value||f[4]==='high'))
   })
-  const frame=computed<SurfaceFrame>(()=>({points:points.value,heat:heat.value,fires:active.value?fires.value:[],signals:signals.value}))
+  const frame=computed<SurfaceFrame>(()=>({sensors:roads.sensors.value,ports:roads.ports.value,measured:roads.traffic.time.value,points:points.value,heat:heat.value,labels:labels.value,fires:active.value?fires.value:[],signals:signals.value}))
   let fireJob:AbortController|undefined,roadJob:AbortController|undefined
   async function load(){
     if(!online.value||!active.value)return
@@ -71,6 +85,6 @@ export function useSurface(online:Ref<boolean>,center:Ref<Point>,now:Ref<number>
   watch(online,on=>{if(!on)points.value=heat.value=lights.value=false})
   const timer=window.setInterval(()=>{if(!document.hidden&&active.value)void load()},900000)
   onUnmounted(()=>{clearInterval(timer);fireJob?.abort();roadJob?.abort()})
-  return {points,heat,lights,hours,minimum,reliable,fires,signals,area,limited,latest,active,count,
+  return {roads,points,heat,lights,labels,hours,minimum,reliable,fires,signals,area,limited,latest,active,count,
     frame,fireStatus,signalStatus,load,scan}
 }

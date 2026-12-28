@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {UnwrapNestedRefs} from 'vue'
 import {Flame,Layers,TrafficCone,RefreshCw} from '@lucide/vue'
+import RoadControls from './RoadControls.vue'
 import {surfaceTime,type useSurface} from './orbitSurface'
 import type {Point} from './orbit'
 defineProps<{s:UnwrapNestedRefs<ReturnType<typeof useSurface>>,live:boolean}>()
@@ -19,6 +20,8 @@ defineEmits<{fly:[point:Point,height:number]}>()
       </div>
       <p v-if="s.fireStatus">{{s.fireStatus}}</p>
       <p v-if="s.latest">Последний замер · {{surfaceTime(s.latest)}}</p>
+      <label>Подписи термоточек<input type="checkbox" v-model="s.labels"/></label>
+      <p>Наведите на точку для сводки. Нажмите, чтобы увидеть замеры в радиусе 5 км.</p>
       <p v-if="!live">Только доступные наблюдения до времени на шкале UTC.</p>
       <div class="windows">
         <button v-for="h in [6,12,24]" :key="h" :aria-pressed="s.hours===h" @click="s.hours=h">{{h}} ч</button>
@@ -44,6 +47,7 @@ defineEmits<{fly:[point:Point,height:number]}>()
       <p v-if="s.area&&!s.signals.length">В этом районе светофоры не отмечены</p>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
     </div>
+    <RoadControls :roads="s.roads" :live="live" @fly="(p,h)=>$emit('fly',p,h)"/>
   </section>
 </template>
 <style scoped>

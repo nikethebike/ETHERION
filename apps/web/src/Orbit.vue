@@ -106,8 +106,8 @@ const pageSize=ref(100)
 watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
-const surface=reactive(useSurface(online,center,now))
-function surfaceCommand(layer:'points'|'heat'|'lights',on:boolean){
+const surface=reactive(useSurface(online,center,now,live))
+function surfaceCommand(layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean){
   if(!online.value)return 'Включите сеть в Орбите для загрузки данных.'
   if(fallback.value)return 'Для этого слоя нужна трёхмерная карта.'
   if(on){
@@ -117,6 +117,17 @@ function surfaceCommand(layer:'points'|'heat'|'lights',on:boolean){
     following.value=collapsed.value=catalog.value=false
     scroll.value?.scrollTo(0,0)
     if(layer==='lights'&&surface.lights)void surface.scan()
+  }
+  if(layer==='traffic'||layer==='borders'){
+    surface.roads[layer].enabled=on
+    if(!on)return 'Выключил слой, сэр.'
+    if(!live.value)return 'Выберите текущее время. Архива у этого источника нет.'
+    if(layer==='traffic'){
+      fly([-3.7038,40.417],25000)
+      return 'Запрашиваю загруженность дорог Мадрида.'
+    }
+    fly([-106,32],3600000)
+    return 'Запрашиваю статусы пунктов въезда в США из Канады и Мексики.'
   }
   surface[layer]=on
   if(!on)return 'Выключил слой, сэр.'
@@ -647,7 +658,7 @@ function move(e:PointerEvent) {
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count:0}}/{{keys.length+4}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count:0}}/{{keys.length+6}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
         <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
       </div>

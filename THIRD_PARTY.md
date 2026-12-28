@@ -4,6 +4,8 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Ayuntamiento de Madrid | Дорожные датчики, преобразование координат ETRS89 в WGS84 и группировка | [Данные](https://informo.madrid.es/informo/tmadrid/pm.xml) · [Обозначения](https://datos.madrid.es/dataset/208223-0-trafico-intensidad-tramas/resource/208223-2-trafico-intensidad-tramas/download/208223-2-trafico-intensidad-tramas.pdf) |
+| U.S. Customs and Border Protection и FEMA | Статусы КПП, время ожидания и координаты | [CBP](https://bwt.cbp.gov/) · [FEMA](https://gis.fema.gov/arcgis/rest/services/Partner/BorderPorts_CBP/FeatureServer/0) |
 | NASA FIRMS, NASA LANCE / EOSDIS | Термоточки VIIRS NOAA-20, фильтрация и агрегация на карте | [Данные FIRMS](https://firms.modaps.eosdis.nasa.gov/active_fire/) |
 | © OpenStreetMap contributors | Расположение светофоров через Overpass | [ODbL и атрибуция](https://www.openstreetmap.org/copyright) |
 | Statens vegvesen | Снимки и опубликованные HLS-потоки дорожных камер Норвегии | [Каталог и условия NLOD](https://dataut.vegvesen.no/dataset/webkamera) |

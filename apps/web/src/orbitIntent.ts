@@ -3,7 +3,7 @@ import {familyFilter} from './satelliteFamilies'
 import {cameraIntent,type CameraAction} from './orbitCameras'
 
 type Intent =
-  | {kind:'surface',layer:'points'|'heat'|'lights',on:boolean}
+  | {kind:'surface',layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean}
   | {kind:'webcam',action:CameraAction}
   | {kind:'camera',destination:string}
   | {kind:'observe',city:string,filter?:string}
@@ -15,6 +15,9 @@ export function routeIntent(text:string,awaitingCity=false):Intent{
   const phrase=text.toLowerCase().replace(/ё/g,'е').replace(/[,.:!?…«»]+/g,' ')
     .replace(/\s+/g,' ').trim().replace(/^(марк|эфирион) /,'')
     .replace(/^пожалуйста | пожалуйста$/g,'')
+  const roads=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(пробки(?: в мадриде)?|кпп|пограничные переходы|пункты пропуска)(?: на карте)?$/)
+  if(roads)return {kind:'surface',layer:roads[2].startsWith('пробки')?'traffic':'borders',
+    on:!['скрой','выключи','убери'].includes(roads[1])}
   const surface=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(тепловую карту(?: пожаров)?|(?:активные )?пожары|термоточки|светофоры)(?: на карте| в центре карты| в орбите)?$/)
   if(surface)return {kind:'surface',layer:surface[2].startsWith('тепл')?'heat':surface[2]==='светофоры'?'lights':'points',
     on:!['скрой','выключи','убери'].includes(surface[1])}
