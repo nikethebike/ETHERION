@@ -4,6 +4,7 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Fintraffic / Digitraffic | Каталог дорожных камер Финляндии, фотографии и температура воздуха. Названия станций отформатированы, снимки и замеры сопоставлены по времени | [Источник](https://www.digitraffic.fi/en/road-traffic/#weather-cameras) · [Условия](https://www.digitraffic.fi/en/terms-of-service/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | GeoNames | Локальный индекс населённых пунктов для «Орбиты» | [Выгрузки GeoNames](https://download.geonames.org/export/dump/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Описание изменений](services/voice/src/data/README.md) |
 | Vue, TypeScript, Vite, Playwright, Lucide | Веб-клиент и тесты | [Список пакетов](apps/web/package.json), [версии и лицензии](apps/web/package-lock.json) |
 | Manrope, Inter, IBM Plex Mono | Локальные шрифты HNDS | [Fontsource](https://fontsource.org/), файлы лицензий включены в сборку |

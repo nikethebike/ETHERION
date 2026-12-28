@@ -8,6 +8,8 @@ import type {StarFrame} from './useStarlink'
 import {trafficMarkers} from './traffic'
 let vehicles:ReturnType<typeof trafficMarkers>|undefined
 import Space from './Space.vue'
+import OrbitCameraLayer from './OrbitCameraLayer.vue'
+import type {RoadCamera} from './orbitCameras'
 import WeatherScene from './WeatherScene.vue'
 import type {WeatherFrame,LayerState} from './weatherFields'
 import {bodies,bodyCenter,unit} from './space'
@@ -15,12 +17,14 @@ import {shallowRef} from 'vue'
 import {atlasLayers,type Weather,type Front} from './atlasLayers'
 
 const props=defineProps<{
+  cameras?:RoadCamera[],openCameras:string[]
   constellation?:StarFrame
   frame:WeatherFrame
   weather:Weather[], fronts:Front[], googleKey:string, lights:boolean, epoch:number,rate:number
   paused:boolean, online:boolean, clouds:boolean, targets:Target[], selected:string, trail:{fixed:Fixed}[], colors:Record<string,string>, following:boolean
 }>()
 const emit=defineEmits<{
+  road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
   star:[id:string]
   weatherState:[key:keyof LayerState,value:string]
   google:[message:string]
@@ -582,6 +586,8 @@ onBeforeUnmount(()=>{
   <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>
+  <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!distant" :viewer="mountedViewer" :stations="cameras"
+    :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
   <small v-if="googleVisible" class="google">Google Maps</small>
   <small v-else-if="!distant" class="source">{{modelStatus || (imagery+terrain+(loading?' · Загрузка…':''))}}</small>
 </template>

@@ -6,9 +6,13 @@ import type {Topology} from 'topojson-specification'
 import atlas from 'world-atlas/countries-110m.json'
 import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin,Orbit as OrbitIcon,PanelRightClose,PanelRightOpen,Plane,RefreshCw,Satellite,Search,Ship,Sun,X} from '@lucide/vue'
 import OrbitObjectCard from './OrbitObjectCard.vue'
+import OrbitCameraPanel from './OrbitCameraPanel.vue'
+import OrbitCameraGrid from './OrbitCameraGrid.vue'
+import {useOrbitCameras} from './useOrbitCameras'
+import type {CameraAction,RoadCamera} from './orbitCameras'
 import {useOrbitRegistry,objectBrief} from './orbitRegistry'
 import type {Brief} from './research'
-const emit=defineEmits<{observe:[city:Target],present:[brief:Brief,project:boolean]}>()
+const emit=defineEmits<{observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
 defineProps<{phase:string,speechError:string}>()
 import {trafficHistory} from './traffic'
 import SkyChart from './SkyChart.vue'
@@ -35,6 +39,7 @@ const paused=ref(matchMedia('(prefers-reduced-motion: reduce)').matches)
 const place=ref('')
 const label=computed(()=>[...destinations,...bodies].find(b=>b.id===place.value)?.name)
 function go(id:string,finish?:(ok:boolean)=>void) {
+  cams.reset()
   closeSky()
   following.value=false
   selected.value=''
@@ -99,6 +104,38 @@ const pageSize=ref(100)
 watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
+const cams=reactive(useOrbitCameras(online,center,zoom,seek,goLive,fly,live,now))
+watch(()=>live.value?cams.opened.map(c=>{
+  const state=cams.states[c.id]?.state
+  if(c.fault)return 'Fintraffic сообщает о возможной неисправности станции.'
+  if(state==='unavailable')return 'Не удалось получить снимок с камеры.'
+  if(state==='stale')return 'Последний снимок с камеры старше получаса.'
+  if(state==='unknown')return 'Не удалось подтвердить время снимка.'
+  return ''
+}).find(Boolean):undefined,message=>{
+  if(message)emit('cameraWarning',message)
+})
+watch(()=>cams.panel,visible=>{
+  if(!visible&&cams.opened.length>1)cams.open([])
+})
+function enterCameras(){
+  if(!online.value)return
+  selected.value=''
+  following.value=false
+  closeSky()
+  collapsed.value=false
+  catalog.value=false
+  cams.enter()
+  scroll.value?.scrollTo(0,0)
+}
+function openRoad(c:RoadCamera){
+  enterCameras()
+  cams.pick(c)
+}
+function cameraCommand(action:CameraAction,signal:AbortSignal){
+  if(action.mode!=='close')enterCameras()
+  return cams.command(action,signal)
+}
 const region=ref<Point>([...center.value])
 const selected=ref('')
 const query=ref('')
@@ -244,6 +281,7 @@ watch(query,q=>{
   else enabled.geo=true
 })
 function showGroup(name:string){
+  cams.reset()
   closeSky()
   selected.value=''
   following.value=false
@@ -257,6 +295,7 @@ function showGroup(name:string){
   else if(!fallback.value)pendingView=view
 }
 async function showCity(name:string,signal:AbortSignal){
+  cams.reset()
   closeSky()
   following.value=false
   selected.value=''
@@ -315,6 +354,7 @@ function skyView(wide:boolean){
   else if(!fallback.value)pendingView=waitingView=show
 }
 async function observe(input:string,signal:AbortSignal,picked?:Target,filter=awaitingCity.value?requestedFamily.value:''){
+  cams.reset()
   const selectedCity=current.value?.layer==='city'?current.value:undefined
   closeSky()
   selected.value=''
@@ -376,7 +416,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -416,6 +456,7 @@ function chooseFirst() {
   else {catalog.value=true;void search()}
 }
 function focus(t:Target,useLocal=false) {
+  cams.open([])
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
   if(t.id.startsWith('l')&&!t.sat)return pickStar(t.id)
   if(t.layer==='city')lastCity=t
@@ -504,10 +545,12 @@ function move(e:PointerEvent) {
         <small v-else-if="current.sat">Проекция на поверхность · {{current.layer==='geo'?'24 ч':'45 мин'}}</small>
         <button v-if="current.sat||current.layer==='air'||current.layer==='ships'" @click="following?following=false:focus(current,localModel)">{{following?'Открепить камеру':'Следить'}}</button>
     </OrbitObjectCard>
-    <div class="stage">
+    <div class="stage" :class="{multiview:cams.opened.length>1}">
     <div class="scene" :class="{night}">
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
+        :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
+        @road="openRoad" @cluster="(c,h)=>fly(c.point,h)"
         :google-key="googleKey" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
         :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
@@ -553,6 +596,7 @@ function move(e:PointerEvent) {
       </div>
       <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
     </div>
+    <OrbitCameraGrid v-if="cams.opened.length" :cams="cams" :now="now" :live="live"/>
     <slot/>
     </div>
     <button v-if="collapsed" class="restore" aria-label="Открыть панель Орбиты" @click="collapsed=false"><PanelRightOpen/></button>
@@ -569,14 +613,20 @@ function move(e:PointerEvent) {
         <b>{{observation?.city.name||'Гражданские спутники'}}</b>
         <button aria-label="Закрыть наблюдение" @click="closeSky();catalog=false"><X/></button>
       </div>
+      <div v-else-if="cams.panel" class="find">
+        <Search/><input v-model="cams.filter" type="search" placeholder="Хельсинки, станция, ракурс…" aria-label="Найти камеру"
+          @keydown.enter="cams.ordered.length&&cams.pick(cams.ordered[0])"/>
+        <button @click="cams.reset" aria-label="Выключить камеры"><X/></button>
+      </div>
       <div v-else class="find">
         <Search/>
         <input v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog" @click="catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar):0}} / {{keys.length+1}}</span></button>
-        <button :aria-pressed="catalog" @click="catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar):0}}/{{keys.length+1}}</span></button>
+        <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
+        <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры Fintraffic · нужна сеть" @click="enterCameras">Камеры</button>
       </div>
       <details v-if="!observing" class="virtual">
         <summary>Часы UTC <b>{{utc.replace('T',' ')}}</b><span>{{live?'Сейчас':rate?rate+'×':'Пауза'}}</span></summary>
@@ -601,7 +651,9 @@ function move(e:PointerEvent) {
         <div>{{current.description}}</div>
         <small>{{coords(current.point)}}</small>
       </div>
-      <div v-if="observing" class="results observing">
+      <OrbitCameraPanel v-if="cams.panel" :cams="cams" :live="live" :now="now" @seek="seek" @current="goLive"
+        @finland="cams.open([]);cams.filter='';fly([26,64],2100000)"/>
+      <div v-else-if="observing" class="results observing">
         <template v-if="awaitingCity">
           <small>Назовите город или выберите из списка</small>
           <button v-for="city in choices.length?choices:cities" :key="city.id" @click="emit('observe',city)">
@@ -638,7 +690,7 @@ function move(e:PointerEvent) {
         <small v-if="!matches.length && !worlds.length">Нет совпадений</small>
       </div>
 
-      <div v-show="!catalog">
+      <div v-show="!catalog&&!cams.panel">
         <div v-if="online" class="group">
           <h3>Отслеживание</h3>
           <div class="layer-row" :class="{on:showStar}" style="--signal:#8cc7f9">
@@ -740,6 +792,9 @@ function move(e:PointerEvent) {
 .orbit{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,23vw,370px);min-height:0;flex:1;position:relative;background:#080b0f}
 .scene{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;background:radial-gradient(circle,#16303d 0%,transparent 68%),radial-gradient(#9fb9ce44 .65px,transparent 1px) 0 0/37px 37px}
 .scene svg{position:absolute;width:min(100%,100cqh);aspect-ratio:1;touch-action:none;cursor:grab}
+.multiview .scene{position:absolute;inset:0;visibility:hidden}
+.multiview :deep(.command){position:static;transform:none;width:min(600px,100%);margin:0 auto;flex:none}
+.multiview :deep(.console){padding:6px 10px;gap:4px}
 .stage{position:relative;container-type:size;display:flex;flex-direction:column;min-height:0}
 .scene{container-type:size;flex:1}
 .scene svg:active{cursor:grabbing}
@@ -769,7 +824,9 @@ button[aria-pressed=true],.card b,.card button{color:var(--accent)}
 .find input{flex:1;outline:none;height:39px;color:white}
 .find button{font-weight:700;font-size:12px;padding-left:9px;border-left:1px solid #444}
 .find button:enabled{color:var(--accent)}
-.switcher{padding:6px var(--gutter) 0;border-bottom:1px solid var(--line);gap:16px}
+.switcher{padding:6px var(--gutter) 0;border-bottom:1px solid var(--line);gap:8px}
+.switcher button{white-space:nowrap;font-size:12px}
+.switcher button:disabled{opacity:.45}
 .switcher button{flex:1;font-weight:800;padding:11px 0;border-bottom:2px solid transparent;border-radius:0;color:#aaa}
 .switcher button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
 .switcher span{font:11px var(--mono);margin-left:5px}

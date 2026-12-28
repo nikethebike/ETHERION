@@ -1,7 +1,9 @@
 import {spaceCommand} from './space'
 import {familyFilter} from './satelliteFamilies'
+import {cameraIntent,type CameraAction} from './orbitCameras'
 
 type Intent =
+  | {kind:'webcam',action:CameraAction}
   | {kind:'camera',destination:string}
   | {kind:'observe',city:string,filter?:string}
   | {kind:'family',filter:string}
@@ -12,6 +14,8 @@ export function routeIntent(text:string,awaitingCity=false):Intent{
   const phrase=text.toLowerCase().replace(/ё/g,'е').replace(/[,.:!?…«»]+/g,' ')
     .replace(/\s+/g,' ').trim().replace(/^(марк|эфирион) /,'')
     .replace(/^пожалуйста | пожалуйста$/g,'')
+  const action=cameraIntent(phrase)
+  if(action)return {kind:'webcam',action}
   const destination=spaceCommand(phrase)
   const place=phrase.match(/^(?:покажи|найди|открой) (?:мне )?(?:на карте )?город (.+)$/)
   if(place)return {kind:'city',city:place[1]}

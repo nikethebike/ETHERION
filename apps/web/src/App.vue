@@ -312,6 +312,14 @@ function chooseCity(city:Target){
   beginCommand(city.name)
   void run(()=>observationCommand(city.name,'',city))
 }
+let lastCameraWarning=0
+function cameraWarning(message:string){
+  if(!orbit.value||busy.value||document.hidden||Date.now()-lastCameraWarning<30000)return
+  lastCameraWarning=Date.now()
+  beginCommand()
+  dock.value.answer=message
+  void run(()=>speak(message))
+}
 async function ask(text:string, aloud:boolean) {
   const result=dock.value
   if(orbit.value){
@@ -319,6 +327,19 @@ async function ask(text:string, aloud:boolean) {
     result.stage='Думаю'
   }
   const intent=routeIntent(text,atlas.value?.awaitingCity)
+  if(intent.kind==='webcam'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    dock.value.stage='Камеры'
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    const answer=await view.cameraCommand(intent.action,signal)
+    signal.throwIfAborted()
+    if(!answer)return
+    dock.value.answer=answer
+    await speak(answer)
+    return
+  }
   if(intent.kind==='observe')return observationCommand(text,intent.city,undefined,intent.filter)
   if(intent.kind==='family'||intent.kind==='city'){
     const signal=controller!.signal
@@ -449,7 +470,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity)
-      if(aloud || (!draft.value.trim() && (['observe','camera','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['observe','camera','webcam','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -522,7 +543,7 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject" @observe="chooseCity">
+      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
         <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
           :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
       </Orbit>
