@@ -116,6 +116,7 @@ function navigate(mode:string) {
   menu.value=false
 }
 async function status() {
+  if(document.hidden||orbit.value||!voice.value)return
   try {
     const r=await fetch('/api/status',{headers:{'X-Etherion':'web'}})
     if(!r.ok) throw Error()
@@ -148,7 +149,8 @@ onMounted(()=>{
     }
     if(e.ctrlKey && e.code==='Space' && !e.repeat) { e.preventDefault(); mic() }
   })
-  status()
+  watch([orbit,voice],status,{immediate:true})
+  document.addEventListener('visibilitychange',status)
   setInterval(status,15000)
   scroll()
 })

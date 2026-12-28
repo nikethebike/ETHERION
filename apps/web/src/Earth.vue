@@ -58,6 +58,32 @@ let relief:import('cesium').CesiumTerrainProvider|undefined
 let generation=0
 let disposed=false
 let flight=false
+let idleTimer=0
+function interactive(){
+  if(!viewer||document.hidden)return
+  viewer.targetFrameRate=40
+  clearTimeout(idleTimer)
+  idleTimer=window.setTimeout(settle,650)
+}
+function settle(){
+  if(!viewer)return
+  if(travel||flight){
+    idleTimer=window.setTimeout(settle,500)
+    return
+  }
+  // Cesium still updates entities on every tick in requestRenderMode.
+  viewer.targetFrameRate=station?.active||Math.abs(props.rate)>1?30:loading.value?12:6
+  if(loading.value)idleTimer=window.setTimeout(settle,750)
+}
+function visibilityChanged(){
+  if(!viewer)return
+  viewer.useDefaultRenderLoop=!document.hidden
+  if(!document.hidden){
+    interactive()
+    viewer.scene.requestRender()
+  }
+}
+watch(()=>[props.following,props.rate],interactive)
 let homeHeight=15_500_000
 const markers=new Map<string,Entity>()
 const geoPositions=new Map<string,Fixed>()
@@ -146,6 +172,7 @@ function go(id:string,finish?:Arrival) {
   C.multiplyByScalar(offset,range*unit,offset)
   stopTravel()
   c.cancelFlight()
+  interactive()
   travelEnd=finish
   arrival=id
   emit('destination',id)
@@ -191,6 +218,7 @@ function move(point:Point,height:number,duration:number,tilt=false,finish?:Arriv
     finish?.(true)
     return
   }
+  interactive()
   flight=true
   const done=()=>{flight=false}
   const distance=Cesium.Cartesian3.distance(viewer.camera.positionWC,destination)
@@ -205,6 +233,7 @@ function focus(t:Target,track=false,localModel=false) {
     viewer.camera.cancelFlight()
     arrival=''
     emit('destination','')
+    interactive()
     station?.track(t,track,localModel)
     return
   }
@@ -213,6 +242,7 @@ function focus(t:Target,track=false,localModel=false) {
   move(t.point,track?viewer.camera.positionCartographic.height:heights[t.layer],duration,t.layer==='city')
 }
 function scale(factor:number) {
+  interactive()
   if(!viewer) return
   const camera=viewer.camera
   const distance=arrival||station?.active?Cesium.Cartesian3.magnitude(camera.position):camera.positionCartographic.height
@@ -313,18 +343,22 @@ function updateMarkers() {
     const active=t.id===props.selected
     const vehicle=t.layer==='air'||t.layer==='ships'
     if(vehicle&&!active)continue
-    if(vehicle)updateWake(t)
+    if(t.layer==='ships')updateWake(t)
     const existing=markers.get(t.id)
     if(t.layer==='geo' && t.fixed) {
       if(existing && geoPositions.get(t.id)===t.fixed) continue
       geoPositions.set(t.id,t.fixed)
     }
+    if(existing&&!vehicle&&!t.sat)continue
     const position=t.fixed?new Cesium.Cartesian3(...t.fixed):Cesium.Cartesian3.fromDegrees(...t.point,vehicle?t.elevation||8:0)
     const rotation=vehicle?Cesium.Transforms.headingPitchRollQuaternion(position,
       new Cesium.HeadingPitchRoll(Cesium.Math.toRadians((t.heading||0)-90),0,0)):undefined
     if(existing) {
       if(rotation)existing.orientation=new Cesium.ConstantProperty(rotation)
-      if((t.sat && !active) || t.layer==='air'||t.layer==='ships') existing.position=new Cesium.ConstantPositionProperty(position)
+      if((t.sat&&!active)||vehicle) {
+        if(existing.position instanceof Cesium.ConstantPositionProperty)existing.position.setValue(position)
+        else existing.position=new Cesium.ConstantPositionProperty(position)
+      }
       continue
     }
     const color=Cesium.Color.fromCssColorString(props.colors[t.layer])
@@ -375,23 +409,23 @@ watch(()=>props.targets,()=>{
   const t=props.targets.find(item=>item.id===props.selected)
   if(station?.active && t?.sat && props.following) station.refresh(t)
 })
-watch(()=>props.following,on=>{
-  if(!on)station?.stop()
-  const marker=markers.get(props.selected)
-  if(marker && viewer) {
-    viewer.entities.remove(marker)
-    markers.delete(props.selected)
-    updateMarkers()
-  }
-})
 watch(()=>props.trail,orbitLine)
-watch(()=>props.selected,()=>{
-  wake.length=0
-  if(!props.selected) station?.stop()
-  viewer?.entities.removeAll()
-  markers.clear()
+watch([()=>props.selected,()=>props.following],([id,following],[previous])=>{
+  if(!id||!following)station?.stop()
+  if(id!==previous){
+    wake.length=0
+    viewer?.entities.removeById('ship-track')
+  }
+  // Only selection and tracking change marker styling and position callbacks.
+  for(const key of new Set([previous,id])){
+    const marker=markers.get(key)
+    if(!marker)continue
+    viewer?.entities.remove(marker)
+    markers.delete(key)
+    geoPositions.delete(key)
+  }
   updateMarkers()
-  orbitLine()
+  if(id!==previous)orbitLine()
 })
 function setup() {
   if(disposed || !host.value) return
@@ -403,7 +437,10 @@ function setup() {
       fullscreenButton:false,selectionIndicator:false,scene3DOnly:true,requestRenderMode:true,
       maximumRenderTimeChange:Infinity,orderIndependentTranslucency:false,msaaSamples:1
     })
-    v.targetFrameRate=40
+    document.addEventListener('visibilitychange',visibilityChanged)
+    visibilityChanged()
+    v.camera.moveStart.addEventListener(interactive)
+    v.camera.moveEnd.addEventListener(interactive)
     const scene=v.scene
     scene.backgroundColor=Cesium.Color.TRANSPARENT
     scene.sun=new Cesium.Sun()
@@ -494,6 +531,8 @@ onMounted(()=>{
   document.head.appendChild(script)
 })
 onBeforeUnmount(()=>{
+  document.removeEventListener('visibilitychange',visibilityChanged)
+  clearTimeout(idleTimer)
   atlas?.reset()
   station?.destroy()
   stopTravel()
@@ -505,7 +544,7 @@ onBeforeUnmount(()=>{
 </script>
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
-  <div class="earth" ref="host" @wheel="stopTravel" @pointerdown="stopTravel();if(!station?.active)emit('manual')"></div>
+  <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>
   <small v-if="googleVisible" class="google">Google Maps</small>

@@ -125,6 +125,9 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     report('Загрузка 3D-модели…')
     Cesium.Model.fromGltfAsync({
       url:'/assets/space/'+file+'.glb',id:t.id,modelMatrix:orbitalFrame(t,timeMs()),
+      // Orbital lighting is computed above. Avoid scheduling environment cube
+      // passes that can outlive a model when the user changes targets.
+      environmentMapOptions:{enabled:false},
       allowPicking:true,enableVerticalExaggeration:false
     }).then(m=>{
       if(id!==revision||v.isDestroyed()) {m.destroy();return}

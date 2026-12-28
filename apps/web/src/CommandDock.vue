@@ -47,7 +47,7 @@ function close(){
 
 <style scoped>
 .command{position:absolute;z-index:3;bottom:32px;left:50%;transform:translateX(-50%);width:min(410px,100% - 24px);pointer-events:none}
-.console,.launch{pointer-events:auto;background:#101010f2;backdrop-filter:blur(16px);border:1px solid #ffffff30;border-radius:6px;box-shadow:0 12px 40px #0008}
+.console,.launch{pointer-events:auto;background:#101010fa;border:1px solid #ffffff30;border-radius:6px;box-shadow:0 12px 40px #0008}
 .console{display:grid;gap:10px;padding:12px 14px 14px;max-height:calc(100cqh - 85px);overflow:auto}
 .entry,.command button{display:flex;align-items:center}
 .entry{gap:4px;padding:4px;border:1px solid #393939;background:#202020;border-radius:4px}

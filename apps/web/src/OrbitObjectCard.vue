@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,ref,onBeforeUnmount} from 'vue'
 import {X,Volume2,Scan,ArrowUpRight,RefreshCw} from '@lucide/vue'
 import type {OrbitObject} from './orbitRegistry'
 import OrbitModel from './OrbitModel.vue'
@@ -13,6 +13,10 @@ function switchTab(index:number){
   if(index===2)body.value?.scrollTo(0,0)
 }
 const photo=computed(()=>props.object.media.photo)
+// Let a fast photo lookup finish before parsing a second GLB for the preview.
+const previewDue=ref(false)
+const previewTimer=window.setTimeout(()=>previewDue.value=true,500)
+onBeforeUnmount(()=>clearTimeout(previewTimer))
 const rows=computed(()=>{
   const {metadata:m,identity:i,telemetry:t}=props.object
   if(tab.value===1)return {...i,...m,...t}
@@ -33,7 +37,8 @@ const sources=computed(()=>[...props.object.sources,...(photo.value?[{name:photo
         <a v-if="photo&&!model" :href="photo.source" target="_blank" rel="noopener noreferrer">
           <img :src="photo.src" :alt="object.name" referrerpolicy="no-referrer" @error="$emit('missing')"/>
         </a>
-        <OrbitModel v-else :model="object.media.model"/>
+        <OrbitModel v-else-if="model||!loading||previewDue" :key="object.media.model" :model="object.media.model"/>
+        <span v-else>Загрузка изображения…</span>
       </figure>
       <div class="credit">
         <template v-if="photo&&!model">

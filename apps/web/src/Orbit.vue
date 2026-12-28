@@ -268,12 +268,16 @@ const marks=computed(()=>targets.value.flatMap(t=>{
   const p=projection.value(t.point)
   return p && p.every(v=>v>=0 && v<=600)?[{...t,x:p[0],y:p[1]}]:[]
 }))
+// The moving endpoint is updated by Cesium. Reuse the rest between samples.
+const selectedSat=computed(()=>current.value?.sat)
+const trailStep=computed(()=>current.value?.layer==='geo'?960000:30000)
+const trailEpoch=computed(()=>Math.floor(now.value/15000)*15000)
 const trajectory=computed(()=>{
-  const sat=current.value?.sat
+  const sat=selectedSat.value
   if(!sat) return []
   const coordinates:NonNullable<ReturnType<typeof locate>>[]=[]
   for(let i=0;i<=90;i++) {
-    const p=locate(sat,now.value+i*(current.value?.layer==='geo'?960000:30000))
+    const p=locate(sat,trailEpoch.value+i*trailStep.value)
     if(p) coordinates.push(p)
   }
   return coordinates

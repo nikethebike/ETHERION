@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onMounted,onBeforeUnmount,ref} from 'vue'
+import {onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import * as T from 'three'
 import type {Viewer} from 'cesium'
 import {bodies,unit} from './space'
@@ -27,7 +27,8 @@ function glowMap() {
 
 function start(el:HTMLCanvasElement) {
   const renderer=new T.WebGLRenderer({canvas:el,antialias:true,powerPreference:'low-power'})
-  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
+  // Bound the background buffer independently of Cesium and the UI.
+  const pixelRatio=(w:number,h:number)=>Math.min(1.5,devicePixelRatio,Math.sqrt(3_000_000/(w*h)))
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(42,1,.025,1800)
   const loader=new T.TextureLoader()
@@ -59,9 +60,8 @@ function start(el:HTMLCanvasElement) {
   system.add(orbitLines)
   const orbitMaterial=new T.LineBasicMaterial({color:0x8db6de,transparent:true,opacity:.23,depthWrite:false})
   for(const b of bodies) {
-    const map=texture(b.id+'.jpg')
-    const surface=b.id==='sun'?new T.MeshBasicMaterial({map,color:new T.Color(2,1.42,1)})
-      :new T.MeshStandardMaterial({map,roughness:1})
+    const surface=b.id==='sun'?new T.MeshBasicMaterial({color:new T.Color(2,1.42,1)})
+      :new T.MeshStandardMaterial({roughness:1})
     const mesh=new T.Mesh(unitSphere,surface)
     mesh.scale.setScalar(b.radius)
     mesh.rotation.order='ZXY'
@@ -81,11 +81,23 @@ function start(el:HTMLCanvasElement) {
       const ring=new T.RingGeometry(1.15,2.28,192)
       const pos=ring.attributes.position
       for(let i=0;i<pos.count;i++) ring.attributes.uv.setXY(i,(Math.hypot(pos.getX(i),pos.getY(i))-1.15)/1.13,.5)
-      const rings=new T.Mesh(ring,new T.MeshBasicMaterial({map:texture('ring.png'),transparent:true,
+      const rings=new T.Mesh(ring,new T.MeshBasicMaterial({transparent:true,
         side:T.DoubleSide,depthWrite:false,opacity:.92}))
       rings.rotation.x=Math.PI/2
       mesh.add(rings)
     }
+  }
+
+  function loadSystem(){
+    for(const mesh of objects.values()){
+      const material=mesh.material as T.MeshBasicMaterial|T.MeshStandardMaterial
+      material.map=texture(mesh.name+'.jpg')
+      material.needsUpdate=true
+    }
+    const ring=objects.get('saturn')!.children[0] as T.Mesh<T.RingGeometry,T.MeshBasicMaterial>
+    ring.material.map=texture('ring.png')
+    ring.material.needsUpdate=true
+    particles(system,3500,false)
   }
 
   // A seeded star field, with a warmer bulge and four trailing arms.
@@ -109,48 +121,49 @@ function start(el:HTMLCanvasElement) {
     parent.add(new T.Points(geo,new T.PointsMaterial({map:glow,size:disk?size:.22,
       vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false})))
   }
-  particles(spiral,68000,true,9.8)
-  particles(system,3500,false)
-  halo(spiral,0xffb876,47,.85)
-  halo(spiral,0xffeed9,18,1)
-  for(let i=0;i<60;i++) {
-    const nebula=halo(spiral,i%3?0x688cff:0xff68ba,12+rand()*12,.14)
-    const r=9+rand()*33,a=i%4*Math.PI/2+Math.log(1+r*.22)*3.1
-    nebula.position.set(r*Math.cos(a),0,r*Math.sin(a))
+  function loadGalaxy(){
+    particles(spiral,68000,true,9.8)
+    halo(spiral,0xffb876,47,.85)
+    halo(spiral,0xffeed9,18,1)
+    for(let i=0;i<60;i++) {
+      const nebula=halo(spiral,i%3?0x688cff:0xff68ba,12+rand()*12,.14)
+      const r=9+rand()*33,a=i%4*Math.PI/2+Math.log(1+r*.22)*3.1
+      nebula.position.set(r*Math.cos(a),0,r*Math.sin(a))
+    }
+    // Share each small galaxy's geometry across the cluster.
+    const island=new T.Group()
+    particles(island,4200,true,2.1)
+    halo(island,0xffdb9c,45,1)
+    const palettes=[0xffbb86,0x93bdff,0xd7baff,0xffdb9c]
+    for(let i=0;i<52;i++) {
+      const galaxyModel=island.clone()
+      const angle=i*2.4,r=i===0?0:62+rand()*137
+      galaxyModel.position.set(r*Math.cos(angle),i===0?0:rand()*90-45,r*Math.sin(angle))
+      galaxyModel.rotation.set(rand()*2,rand()*6,rand()*2)
+      const scale=i===0 ? .64 : .04+rand()*.19
+      galaxyModel.scale.setScalar(scale)
+      // Three.js point sizes are in screen units, independent of the parent scale.
+      const stars=galaxyModel.children[0] as T.Points<T.BufferGeometry,T.PointsMaterial>
+      stars.material=stars.material.clone()
+      stars.material.size=scale*5.4*34
+      stars.material.opacity=scale*.75
+      stars.material.color.setHex(palettes[i%4])
+      galaxyModel.position.y=i===0?0:Math.sign(galaxyModel.position.y)*Math.min(15,Math.abs(galaxyModel.position.y))
+      deep.add(galaxyModel)
+    }
+    const dust=[],tints=[]
+    for(let i=0;i<18000;i++) {
+      const a=rand()*6.28,r=30+rand()*186
+      const clump=Math.sin(6*a+r*.065)
+      dust.push(r*Math.cos(a),clump*35+(rand()+rand()-1)*31,r*Math.sin(a))
+      tints.push(.44,.55,.88)
+    }
+    const field=new T.BufferGeometry()
+    field.setAttribute('position',new T.Float32BufferAttribute(dust,3))
+    field.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+    deep.add(new T.Points(field,new T.PointsMaterial({size:88,map:glow,vertexColors:true,
+      transparent:true,blending:T.AdditiveBlending,depthWrite:false})))
   }
-  // Share each small galaxy's geometry across the cluster.
-  const island=new T.Group()
-  particles(island,4200,true,2.1)
-  halo(island,0xffdb9c,45,1)
-  const palettes=[0xffbb86,0x93bdff,0xd7baff,0xffdb9c]
-  for(let i=0;i<52;i++) {
-    const galaxyModel=island.clone()
-    const angle=i*2.4,r=i===0?0:62+rand()*137
-    galaxyModel.position.set(r*Math.cos(angle),i===0?0:rand()*90-45,r*Math.sin(angle))
-    galaxyModel.rotation.set(rand()*2,rand()*6,rand()*2)
-    const scale=i===0 ? .64 : .04+rand()*.19
-    galaxyModel.scale.setScalar(scale)
-    // Three.js point sizes are in screen units, independent of the parent scale.
-    const stars=galaxyModel.children[0] as T.Points<T.BufferGeometry,T.PointsMaterial>
-    stars.material=stars.material.clone()
-    stars.material.size=scale*5.4*34
-    stars.material.opacity=scale*.75
-    stars.material.color.setHex(palettes[i%4])
-    galaxyModel.position.y=i===0?0:Math.sign(galaxyModel.position.y)*Math.min(15,Math.abs(galaxyModel.position.y))
-    deep.add(galaxyModel)
-  }
-  const dust=[],tints=[]
-  for(let i=0;i<18000;i++) {
-    const a=rand()*6.28,r=30+rand()*186
-    const clump=Math.sin(6*a+r*.065)
-    dust.push(r*Math.cos(a),clump*35+(rand()+rand()-1)*31,r*Math.sin(a))
-    tints.push(.44,.55,.88)
-  }
-  const field=new T.BufferGeometry()
-  field.setAttribute('position',new T.Float32BufferAttribute(dust,3))
-  field.setAttribute('color',new T.Float32BufferAttribute(tints,3))
-  deep.add(new T.Points(field,new T.PointsMaterial({size:88,map:glow,vertexColors:true,
-    transparent:true,blending:T.AdditiveBlending,depthWrite:false})))
 
 
   const earth=objects.get('earth_daymap')!
@@ -165,10 +178,19 @@ function start(el:HTMLCanvasElement) {
   const viewer=props.viewer
   const sceneCamera=viewer.camera
   const direction=new T.Vector3()
+  let timer=0,elapsed=0,last=0
+  function animate(){
+    timer=0
+    if(document.hidden||props.paused)return
+    sync()
+  }
   function sync() {
+    if(document.hidden)return
+    const now=performance.now()
     const w=el.clientWidth,h=el.clientHeight
     if(!w||!h) return
-    const ratio=renderer.getPixelRatio()
+    const ratio=pixelRatio(w,h)
+    if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio)
     if(el.width!==Math.floor(w*ratio)||el.height!==Math.floor(h*ratio)) renderer.setSize(w,h,false)
     const p=sceneCamera.positionWC,d=sceneCamera.directionWC,u=sceneCamera.upWC
     camera.position.set(p.y,p.z,p.x).divideScalar(unit)
@@ -199,25 +221,31 @@ function start(el:HTMLCanvasElement) {
     spiral.scale.setScalar(7)
     deep.visible=range>1400
     deep.scale.setScalar(34)
-    renderer.render(scene,camera)
-  }
-  let frame=0,last=0,elapsed=0
-  function draw(now:number) {
-    frame=requestAnimationFrame(draw)
-    if(document.hidden||now-last<50||props.paused) {if(props.paused)last=now;return}
-    const dt=Math.min(.1,(now-last)/1000)
+    if(system.visible&&!system.userData.loaded){
+      loadSystem()
+      system.userData.loaded=true
+    }
+    if((spiral.visible||deep.visible)&&!spiral.children.length)loadGalaxy()
+    const animated=!props.paused&&(system.visible||spiral.visible||deep.visible)
+    if(animated){
+      const dt=Math.min(.1,(now-last)/1000)
+      elapsed+=dt
+      for(const b of bodies)objects.get(b.id)!.rotation.y+=dt*.04*b.spin
+      spiral.rotation.y+=dt*.022
+      deep.rotation.y+=dt*.014
+    }
     last=now
-    elapsed+=dt
-    for(const b of bodies) objects.get(b.id)!.rotation.y+=dt*.04*b.spin
-    spiral.rotation.y+=dt*.022
-    deep.rotation.y+=dt*.014
-    if(sceneCamera.positionCartographic.height>800000) sync()
+    renderer.render(scene,camera)
+    // Cesium already synchronizes camera moves. Only animate visible bodies between renders.
+    clearTimeout(timer)
+    if(animated)timer=window.setTimeout(animate,50)
   }
+  const stopWatching=watch(()=>[props.paused,props.google],()=>viewer.scene.requestRender())
   const off=viewer.scene.postRender.addEventListener(sync)
-  frame=requestAnimationFrame(draw)
   viewer.scene.requestRender()
   return ()=>{
-    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+    stopWatching()
     off()
     sky.dispose()
     scene.traverse(o=>{

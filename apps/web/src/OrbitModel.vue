@@ -1,3 +1,7 @@
+<script lang="ts">
+// Keep only flat previews, never detached WebGL contexts or model trees.
+const previews=new Map<string,HTMLCanvasElement>()
+</script>
 <script setup lang="ts">
 import {ref,onMounted,onBeforeUnmount} from 'vue'
 import * as T from 'three'
@@ -11,6 +15,11 @@ onMounted(async()=>{
   let renderer:T.WebGLRenderer|undefined,root:T.Group|undefined
   try{
     if(!/^[a-z]+$/.test(props.model))throw Error()
+    const preview=previews.get(props.model)
+    if(preview){
+      canvas.value!.getContext('2d')!.drawImage(preview,0,0)
+      return
+    }
     root=(await new GLTFLoader().loadAsync('/assets/space/'+props.model+'.glb')).scene
     if(disposed)return
     renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -28,7 +37,13 @@ onMounted(async()=>{
     rim.position.set(-4,1,-2)
     scene.add(root,sunlight,rim,new T.HemisphereLight(0xe4f0ff,0xa7a0bd,1.6))
     renderer.render(scene,camera)
-    canvas.value!.getContext('2d')!.drawImage(renderer.domElement,0,0)
+    const snapshot=document.createElement('canvas')
+    snapshot.width=768
+    snapshot.height=480
+    snapshot.getContext('2d')!.drawImage(renderer.domElement,0,0)
+    canvas.value!.getContext('2d')!.drawImage(snapshot,0,0)
+    if(previews.size>=6)previews.delete(previews.keys().next().value!)
+    previews.set(props.model,snapshot)
   }catch{failed.value=true}
   finally{
     root?.traverse(node=>{

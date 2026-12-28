@@ -20,7 +20,8 @@ export function useTimeline(){
     rate.value=1
     live.value=true
   }
-  const timer=window.setInterval(()=>{
+  function advance(){
+    if(document.hidden)return
     const tick=performance.now()
     real.value=Date.now()
     if(live.value)now.value=real.value
@@ -30,8 +31,13 @@ export function useTimeline(){
       else now.value=t
     }
     last=tick
-  },1000)
-  onUnmounted(()=>clearInterval(timer))
+  }
+  const timer=window.setInterval(advance,1000)
+  document.addEventListener('visibilitychange',advance)
+  onUnmounted(()=>{
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange',advance)
+  })
   const utc=computed(()=>new Date(now.value).toISOString().slice(0,19))
   return {real,now,live,rate,utc,seek,play,reset}
 }

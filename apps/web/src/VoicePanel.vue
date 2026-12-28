@@ -10,7 +10,7 @@ const status=computed(()=>props.opening?'Доступ к микрофону':
 
 <template>
   <div class="identity">
-    <AssistantMark compact mark :phase="phase"/>М.А.Р.К.
+    <AssistantMark compact mark :phase="phase==='ready'?'static':phase"/>М.А.Р.К.
     <span role="status" :class="{working:phase!=='ready'||opening}">{{status}}</span>
   </div>
   <slot/>
