@@ -4,16 +4,22 @@ import type {Viewer,ImageryLayer,Entity} from 'cesium'
 import {locate,type Target,type Point,type Fixed} from './orbit'
 import {stationController} from './station'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
+import {trafficMarkers} from './traffic'
+let vehicles:ReturnType<typeof trafficMarkers>|undefined
 import Space from './Space.vue'
+import WeatherScene from './WeatherScene.vue'
+import type {WeatherFrame,LayerState} from './weatherFields'
 import {bodies,bodyCenter,unit} from './space'
 import {shallowRef} from 'vue'
 import {atlasLayers,type Weather,type Front} from './atlasLayers'
 
 const props=defineProps<{
-  weather:Weather[], fronts:Front[], googleKey:string, lights:boolean, hours:number
+  frame:WeatherFrame
+  weather:Weather[], fronts:Front[], googleKey:string, lights:boolean, epoch:number,rate:number
   paused:boolean, online:boolean, clouds:boolean, targets:Target[], selected:string, trail:{fixed:Fixed}[], colors:Record<string,string>, following:boolean
 }>()
 const emit=defineEmits<{
+  weatherState:[key:keyof LayerState,value:string]
   google:[message:string]
   select:[target:Target], view:[point:Point,zoom:number], fallback:[], manual:[], destination:[name:string], far:[value:boolean], ready:[]
 }>()
@@ -33,12 +39,13 @@ function lighting() {
   if(!viewer)return
   const c=viewer.clock
   c.clockStep=Cesium.ClockStep.SYSTEM_CLOCK_MULTIPLIER
-  c.currentTime=Cesium.JulianDate.fromDate(new Date(Date.now()+props.hours*3600000))
-  c.multiplier=1
-  c.shouldAnimate=true
+  c.currentTime=Cesium.JulianDate.fromDate(new Date(props.epoch))
+  c.multiplier=props.rate
+  c.shouldAnimate=!!props.rate
   viewer.scene.requestRender()
 }
-watch(()=>props.hours,lighting)
+watch(()=>[props.epoch,props.rate],lighting)
+const sceneTime=()=>viewer?Cesium.JulianDate.toDate(viewer.clock.currentTime).getTime():props.epoch
 const mountedViewer=shallowRef<Viewer>()
 const stars=ref<InstanceType<typeof Space>>()
 const distant=ref(false)
@@ -99,7 +106,7 @@ function atmosphere(v:Viewer) {
   }})
   globe.material=material
   const update=()=>{
-    material.uniforms.amount=props.clouds ? .86 : 0
+    material.uniforms.amount=props.clouds&&!props.frame.observing ? .86 : 0
     material.uniforms.cityGlow=props.lights?1:0
     v.scene.requestRender()
   }
@@ -107,16 +114,20 @@ function atmosphere(v:Viewer) {
   return update
 }
 let refreshClouds:(()=>void)|undefined
-watch(()=>[props.clouds,props.lights],()=>refreshClouds?.())
+watch(()=>[props.clouds,props.lights,props.frame.observing],()=>refreshClouds?.())
 
+type Arrival=(ok:boolean)=>void
+let travelEnd:Arrival|undefined
 function stopTravel() {
+  travelEnd?.(false)
+  travelEnd=undefined
   cancelAnimationFrame(travel)
   travel=0
 }
-function go(id:string) {
-  if(!viewer) return
+function go(id:string,finish?:Arrival) {
+  if(!viewer) return finish?.(false)
   station?.stop()
-  if(!id||id==='earth_daymap') return home()
+  if(!id||id==='earth_daymap') return move(overview,homeHeight,1.3,false,finish)
   const v=viewer,c=v.camera,C=Cesium.Cartesian3
   const body=bodies.find(b=>b.id===id)
   const aspect=v.canvas.clientWidth/Math.max(1,v.canvas.clientHeight)
@@ -135,6 +146,7 @@ function go(id:string) {
   C.multiplyByScalar(offset,range*unit,offset)
   stopTravel()
   c.cancelFlight()
+  travelEnd=finish
   arrival=id
   emit('destination',id)
   const from=C.clone(c.positionWC)
@@ -150,10 +162,11 @@ function go(id:string) {
     c.lookAtTransform(Cesium.Matrix4.fromTranslation(target),delta)
     v.scene.requestRender()
     travel=t<1?requestAnimationFrame(step):0
+    if(!travel){travelEnd=undefined;finish?.(true)}
   }
   travel=requestAnimationFrame(step)
 }
-function move(point:Point,height:number,duration:number,tilt=false) {
+function move(point:Point,height:number,duration:number,tilt=false,finish?:Arrival) {
   if(!viewer) return
   station?.stop()
   if(arrival) {
@@ -175,13 +188,14 @@ function move(point:Point,height:number,duration:number,tilt=false) {
   viewer.camera.cancelFlight()
   if(!duration || reduced.matches) {
     viewer.camera.setView({destination,orientation})
+    finish?.(true)
     return
   }
   flight=true
   const done=()=>{flight=false}
   const distance=Cesium.Cartesian3.distance(viewer.camera.positionWC,destination)
   const seconds=Math.min(5,duration+Math.log1p(distance/180000)*.52)
-  viewer.camera.flyTo({destination,orientation,duration:seconds,complete:done,cancel:done,
+  viewer.camera.flyTo({destination,orientation,duration:seconds,complete:()=>{done();finish?.(true)},cancel:()=>{done();finish?.(false)},
     pitchAdjustHeight:100000,easingFunction:Cesium.EasingFunction.QUINTIC_IN_OUT})
 }
 function focus(t:Target,track=false,localModel=false) {
@@ -194,7 +208,7 @@ function focus(t:Target,track=false,localModel=false) {
     station?.track(t,track,localModel)
     return
   }
-  const heights={space:4800000,geo:40000000,air:140000,city:2600+(t.elevation||0),seismic:640000,ships:12500}
+  const heights={space:4800000,geo:40000000,air:(t.elevation||0)+3600,city:2600+(t.elevation||0),seismic:640000,ships:4800}
   const duration=track?(t.layer==='ships'?1.2:0):1.55
   move(t.point,track?viewer.camera.positionCartographic.height:heights[t.layer],duration,t.layer==='city')
 }
@@ -213,7 +227,7 @@ function belt() {
   const latitude=Cesium.Math.clamp(40/aspect,14,32)
   move([29,latitude],Math.min(146000000,Math.max(106000000,aspect*55000000)),1.6)
 }
-defineExpose({focus,scale,home,go,belt,fly:(p:Point,h:number)=>move(p,h,1.6)})
+defineExpose({cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,fly:(p:Point,h:number)=>move(p,h,1.6)})
 
 // Avoid waiting for elevation tiles while looking down from orbit.
 function syncTerrain() {
@@ -266,22 +280,29 @@ function layers() {
     syncTerrain()
   }).catch(()=>{if(id===generation) terrain.value=' · без рельефа'})
 }
-const wake:Point[]=[]
+const wake:[number,number,number][]=[]
+let wakeTime=0
 function updateWake(t:Target) {
   if(!viewer)return
+  if(props.epoch<wakeTime||props.epoch-wakeTime>180000){
+    wake.length=0
+    viewer.entities.removeById('ship-track')
+  }
+  wakeTime=props.epoch
   const last=wake.at(-1)
   if(last&&last[0]===t.point[0]&&last[1]===t.point[1])return
-  wake.push(t.point)
+  wake.push([...t.point,t.elevation||8])
   if(wake.length>120)wake.shift()
   if(wake.length<2)return
   viewer.entities.removeById('ship-track')
   viewer.entities.add({id:'ship-track',polyline:{
-    positions:wake.map(p=>Cesium.Cartesian3.fromDegrees(...p,8)),
+    positions:wake.map(p=>Cesium.Cartesian3.fromDegrees(...p)),
     width:3,material:Cesium.Color.AQUA.withAlpha(.85)
   }})
 }
 function updateMarkers() {
   if(!viewer) return
+  vehicles?.sync(props.targets,props.selected)
   const ids=new Set(props.targets.map(t=>t.id))
   for(const [id,e] of markers) if(!ids.has(id)) {
     geoPositions.delete(id)
@@ -290,14 +311,19 @@ function updateMarkers() {
   }
   for(const t of props.targets) {
     const active=t.id===props.selected
-    if(active&&t.layer==='ships')updateWake(t)
+    const vehicle=t.layer==='air'||t.layer==='ships'
+    if(vehicle&&!active)continue
+    if(vehicle)updateWake(t)
     const existing=markers.get(t.id)
     if(t.layer==='geo' && t.fixed) {
       if(existing && geoPositions.get(t.id)===t.fixed) continue
       geoPositions.set(t.id,t.fixed)
     }
-    const position=t.fixed?new Cesium.Cartesian3(...t.fixed):Cesium.Cartesian3.fromDegrees(...t.point)
+    const position=t.fixed?new Cesium.Cartesian3(...t.fixed):Cesium.Cartesian3.fromDegrees(...t.point,vehicle?t.elevation||8:0)
+    const rotation=vehicle?Cesium.Transforms.headingPitchRollQuaternion(position,
+      new Cesium.HeadingPitchRoll(Cesium.Math.toRadians((t.heading||0)-90),0,0)):undefined
     if(existing) {
+      if(rotation)existing.orientation=new Cesium.ConstantProperty(rotation)
       if((t.sat && !active) || t.layer==='air'||t.layer==='ships') existing.position=new Cesium.ConstantPositionProperty(position)
       continue
     }
@@ -306,17 +332,20 @@ function updateMarkers() {
       active && t.sat && props.following ? 3000000 : 0,t.layer==='geo'?Infinity:59000000)
     const entity=viewer.entities.add({
       id:t.id,position:active&&t.sat?new Cesium.CallbackPositionProperty(()=>{
-        const fixed=locate(t.sat!,Date.now())?.fixed
+        const fixed=locate(t.sat!,sceneTime())?.fixed
         return fixed?new Cesium.Cartesian3(...fixed):position
       },false):position,
+      orientation:rotation,
+      model:vehicle?{uri:'/assets/space/'+t.model+'.glb',minimumPixelSize:92,maximumScale:45,
+        lightColor:new Cesium.Color(3,3,3),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,80000)}:undefined,
       point:{pixelSize:active?15:t.layer==='city'||t.layer==='geo'?5:9,color,
         heightReference:t.layer==='city'?Cesium.HeightReference.CLAMP_TO_GROUND:Cesium.HeightReference.NONE,
         outlineWidth:active?3:1,outlineColor:active?Cesium.Color.WHITE:Cesium.Color.BLACK,
         disableDepthTestDistance:t.sat?0:100000,
-        distanceDisplayCondition:visibility},
+        distanceDisplayCondition:vehicle?new Cesium.DistanceDisplayCondition(80000,59000000):visibility},
       label:active||t.name.startsWith('МКС')?{
         text:t.name.slice(0,40),font:'bold 14px sans-serif',showBackground:true,
-        pixelOffset:new Cesium.Cartesian2(0,-26),disableDepthTestDistance:t.sat?0:100000,
+        pixelOffset:new Cesium.Cartesian2(0,vehicle?-64:-26),disableDepthTestDistance:t.sat?0:100000,
         distanceDisplayCondition:visibility
       }:undefined
     })
@@ -332,7 +361,7 @@ function orbitLine() {
   const points=props.trail.map(p=>new Cesium.Cartesian3(...p.fixed))
   viewer.entities.add({id:'orbit-line',polyline:{
     positions:new Cesium.CallbackProperty(()=>{
-      const fixed=locate(selected.sat!,Date.now())?.fixed
+      const fixed=locate(selected.sat!,sceneTime())?.fixed
       if(fixed) points[0]=new Cesium.Cartesian3(...fixed)
       return points
     },false),arcType:Cesium.ArcType.NONE,
@@ -384,6 +413,7 @@ function setup() {
     scene.globe.dynamicAtmosphereLighting=true
     scene.globe.dynamicAtmosphereLightingFromSun=true
     lighting()
+    vehicles=trafficMarkers(v)
     atlas=atlasLayers(v,s=>emit('google',s))
     atlas.weather(props.weather)
     atlas.fronts(props.fronts)
@@ -412,6 +442,7 @@ function setup() {
       if(far!==distant.value) {
         distant.value=far
         v.entities.show=!far
+        if(vehicles)vehicles.collection.show=!far
         emit('far',far)
       }
       const earth=r<24 && (!arrival || arrival==='system' || !!travel)
@@ -475,6 +506,8 @@ onBeforeUnmount(()=>{
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
   <div class="earth" ref="host" @wheel="stopTravel" @pointerdown="stopTravel();if(!station?.active)emit('manual')"></div>
+  <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
+    @state="(key,value)=>emit('weatherState',key,value)"/>
   <small v-if="googleVisible" class="google">Google Maps</small>
   <small v-else-if="!distant" class="source">{{modelStatus || (imagery+terrain+(loading?' · Загрузка…':''))}}</small>
 </template>

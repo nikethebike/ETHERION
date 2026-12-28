@@ -1,4 +1,6 @@
 export type Brief = {
+  orbit?:import('./orbitRegistry').OrbitObject
+  narration?:string[]
   subject:string
   timestamp:string
   photo?:{src:string, author:string, license:string, licenseUrl:string, source:string}|null
@@ -13,6 +15,7 @@ export function link(url:string) {
 }
 
 export function summary(data:Brief) {
+  if(data.orbit&&data.narration)return data.narration
   if(data.wiki) return data.wiki.facts
   if(data.news?.length) {
     const item=data.news[0]

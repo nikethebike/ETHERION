@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,shallowRef} from 'vue'
+import {CalendarDays} from '@lucide/vue'
 import type {Target} from './orbit'
 
 interface Launch {
@@ -74,7 +75,7 @@ function hasPad(l:Launch){
 function locate(l:Launch){
   if(!hasPad(l))return
   emit('pad',{id:'pad-'+l.id,layer:'city',name:l.pad||l.location||l.name,
-    point:[l.lon!,l.lat!],detail:l.name+' · '+date(l)})
+    point:[l.lon!,l.lat!],description:l.name+' · '+date(l)})
 }
 async function load(){
   if(loading.value||document.hidden)return
@@ -109,7 +110,7 @@ onUnmounted(stop)
 
 <template>
   <details class="calendar" @toggle="toggle">
-    <summary>Календарь гражданских запусков</summary>
+    <summary><CalendarDays/>Календарь гражданских запусков</summary>
     <small>Launch Library 2 · The Space Devs
       <template v-if="updated"> · {{new Date(updated).toISOString().slice(11,16)}} UTC</template>
     </small>
@@ -150,10 +151,11 @@ onUnmounted(stop)
 </template>
 
 <style scoped>
-.calendar{border:1px solid #333d45;background:#11171c;padding:9px;min-width:0}
-summary{cursor:pointer;font-weight:700}
-small{display:block;color:#a1b0ba;font:11px/1.45 var(--mono);margin-top:5px}
-button,select{background:#202a31;border-radius:4px;padding:6px;color:inherit;font-size:12px}
+.calendar{min-width:0}
+summary{display:flex;align-items:center;cursor:pointer;font-weight:700;list-style:none}
+summary svg{color:#aaa}
+small{display:block;color:var(--muted);font:11px/1.45 var(--mono);margin-top:5px}
+button,select{background:#222;border-radius:4px;padding:6px;color:inherit;font-size:12px}
 select{width:100%;margin:7px 0;text-transform:capitalize}
 .tabs,.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;margin-top:8px}
 .grid{grid-template-columns:repeat(7,1fr);text-align:center;color:#adbeca;font:11px var(--mono)}

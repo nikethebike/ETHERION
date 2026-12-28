@@ -19,7 +19,7 @@ export async function findPlaces(name:string,signal:AbortSignal):Promise<Target[
   type Place={id:number,name:string,admin1?:string,country:string,latitude:number,longitude:number,elevation?:number}
   const cities=await rows<Place>('cities?q='+encodeURIComponent(name),signal)
   return cities.map(c=>({id:'city-'+c.id,layer:'city',point:[c.longitude,c.latitude],elevation:c.elevation,
-    name:[...new Set([c.name,c.admin1,c.country].filter(Boolean))].join(' · '),detail:'Open-Meteo · GeoNames'}))
+    name:[...new Set([c.name,c.admin1,c.country].filter(Boolean))].join(' · '),description:'Open-Meteo · GeoNames'}))
 }
 
 export function atlasLayers(v:Viewer,report:(s:string)=>void) {

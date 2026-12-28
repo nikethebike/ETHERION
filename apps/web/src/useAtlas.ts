@@ -98,7 +98,7 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
           const messages=(rest+value).split('\n')
           rest=messages.pop()!
           for(const line of messages){
-            const t=vessel(JSON.parse(line))
+            const t=vessel(JSON.parse(line),true)
             if(t)live.set(t.id,{time:Date.now(),t})
           }
         }

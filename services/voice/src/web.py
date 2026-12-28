@@ -16,7 +16,8 @@ from services.tts.tts_paths import DATA_DIR
 from .asr import NoSpeech, RussianRecognizer
 from .dialogue import Dialogue
 from .listener import command
-from .orbit import marine_stream, orbit_handler
+from .orbit import marine_stream, orbit_handler, object_handler
+from .orbit_weather import weather_handler
 from .research import Results, collect, local_show, topic
 from .tts_synthesizer import DEFAULT_PROFILE_ID
 from .tts_worker_client import QwenTTSWorkerClient
@@ -39,8 +40,8 @@ async def local(request, handler):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; "
         "style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob:; "
-        "img-src 'self' data: blob: https://services.arcgisonline.com https://tile.googleapis.com; "
-        "connect-src 'self' blob: https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com; "
+        "img-src 'self' data: blob: https://services.arcgisonline.com https://tile.googleapis.com https://tilecache.rainviewer.com https://upload.wikimedia.org https://thumb.wikimedia.org https://t.plnspttrs.net; "
+        "connect-src 'self' blob: https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com https://tilecache.rainviewer.com; "
         "worker-src 'self' blob:; frame-ancestors 'none'"
     )
     return response
@@ -164,6 +165,8 @@ def create_app():
     app.on_cleanup.append(cleanup)
     app.router.add_get("/api/status", status)
     app.router.add_get("/api/orbit/marine", marine_stream)
+    app.router.add_get("/api/orbit/weather/{kind}", weather_handler())
+    app.router.add_get("/api/orbit/registry/{provider}", object_handler())
     app.router.add_get("/api/orbit/{layer}", orbit_handler())
     app.router.add_post("/api/chat", chat)
     app.router.add_post("/api/asr", transcribe)

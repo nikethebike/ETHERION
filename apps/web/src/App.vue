@@ -15,6 +15,7 @@ const brief=ref<Brief>()
 const closing=ref(false)
 let meter: ((time:number)=>number)|undefined
 function voiceLevel() {
+  if(phase.value==='listening')return endCapture?.level()??0
   return player && !player.paused && meter ? meter(player.currentTime) : 0
 }
 const spoken=ref(-1)
@@ -36,7 +37,8 @@ const active = ref(chats.value[0].id)
 const thread = computed(()=>chats.value.find(c=>c.id === active.value)!)
 const messages = computed(()=>thread.value.messages)
 const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый разговор'
-import {spaceCommand} from './space'
+import CommandDock from './CommandDock.vue'
+import {bodies,spaceCommand} from './space'
 const Orbit = defineAsyncComponent(()=>import('./Orbit.vue'))
 const atlas=ref<InstanceType<typeof Orbit>>()
 const isOrbit=()=>['#orbit','#space'].includes(location.hash.split('/')[0])
@@ -66,6 +68,19 @@ let endCapture:Awaited<ReturnType<typeof capture>>|undefined
 let timer:number
 let player:HTMLAudioElement|undefined
 const opening = ref(false)
+const dockOpen=ref(true)
+const dock=ref({question:'',answer:'',steps:[] as string[],stage:''})
+let micAttempt=0
+function beginCommand(question=''){
+  dockOpen.value=true
+  dock.value={question,answer:'',steps:[],stage:''}
+}
+function submitCommand(text:string){
+  if(!text||busy.value||opening.value)return
+  unlockSound()
+  beginCommand(text)
+  void run(()=>ask(text,true))
+}
 function log(text:string) {
   events.value.unshift(new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'  '+text)
   events.value.length = Math.min(12,events.value.length)
@@ -110,6 +125,10 @@ async function status() {
 }
 onMounted(()=>{
   window.addEventListener('hashchange',()=>{
+    if(orbit.value!==isOrbit()){
+      if(busy.value||opening.value)stop()
+      error.value=''
+    }
     orbit.value=isOrbit()
     voice.value=location.hash!=='#chat'
     menu.value=false
@@ -123,7 +142,7 @@ onMounted(()=>{
     }
     if(e.key==='Escape') {
       menu.value=false
-      if(busy.value) stop()
+      if(busy.value||opening.value) stop()
       else if(atlas.value?.far) atlas.value.go('')
       else if(orbit.value) navigate('voice')
     }
@@ -149,6 +168,12 @@ async function request(path:string, data:object, key:string) {
   return response
 }
 function stop() {
+  micAttempt++
+  opening.value=false
+  if(orbit.value){
+    if(dock.value.stage==='Перелёт')dock.value.answer='Переход прерван.'
+    dock.value.stage='Остановлено'
+  }
   clearTimeout(timer)
   controller?.abort()
   player?.pause()
@@ -167,7 +192,12 @@ async function run(task:()=>Promise<void>) {
       error.value=e instanceof Error && !(e instanceof TypeError) ? e.message : 'Нет связи с локальным сервисом.'
       log('Ошибка запроса')
     }
-  } finally { if(controller===current) phase.value='ready' }
+  } finally {
+    if(controller===current){
+      phase.value='ready'
+      if(!current.signal.aborted)dock.value.stage=''
+    }
+  }
 }
 function closeBrief() {
   if(closing.value || !brief.value) return
@@ -186,6 +216,7 @@ async function synth(part:string, signal:AbortSignal) {
 }
 async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
   const signal=controller!.signal
+  if(orbit.value)dock.value.stage='Синтез речи'
   const parts=lines || text.split(/(?<=[.!?…])\s+(?=[А-ЯЁA-Z])/u).filter(s=>s.trim())
   let pending=first ?? synth(parts[0],signal)
   try {
@@ -193,7 +224,7 @@ async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
       phase.value='thinking'
       const wav=await pending
       signal.throwIfAborted()
-      const level=brief.value ? await voiceMeter(wav) : undefined
+      const level=brief.value||orbit.value ? await voiceMeter(wav) : undefined
       signal.throwIfAborted()
       meter=level
       const url=URL.createObjectURL(wav)
@@ -228,12 +259,55 @@ async function speak(text:string, lines?:string[], first?:Promise<Blob>) {
     }
   } finally { if(controller?.signal===signal) { player=undefined; meter=undefined } }
 }
+function presentObject(data:Brief,project:boolean){
+  if(busy.value||opening.value||closing.value)return
+  beginCommand()
+  dock.value.answer=summary(data).join(' ')
+  if(project)brief.value=data
+  void run(()=>speak('',summary(data)))
+}
 async function ask(text:string, aloud:boolean) {
+  const result=dock.value
+  if(orbit.value){
+    result.question=text
+    result.stage='Думаю'
+  }
+  const command=text.toLowerCase().replace(/ё/g,'е').replace(/[^а-я0-9 ]/g,' ').replace(/\s+/g,' ').trim()
+  const subject=command.replace(/^(марк|эфирион) /,'').replace(/^(расскажи|покажи|открой|озвучь) (мне )?/,'')
+    .replace(/ в проекции$/,'')
+  const pointing=/^(что (это )?за |(про |об? )?(этот|этом|этого|это|эту|этой|выбран[а-я]+|выделен[а-я]+) |(карточку|проекцию) (этого |выбранного )?)(спутник|станци|самолет|борт|рейс|судн|корабл|объект)[а-я]*$/
+  if(orbit.value&&(pointing.test(subject)||/^(о нем|о ней|про него|про нее)$/.test(subject))){
+    const data=atlas.value?.selectedBrief()
+    if(!data)return speak(result.answer='Сначала выберите объект на карте.')
+    const requested=/спутник|станци/.test(subject)?'space':/самолет|рейс|борт/.test(subject)?'air':/судн|корабл/.test(subject)?'ship':''
+    const actual=data.orbit?.identity.NORAD?'space':data.orbit?.identity.MMSI?'ship':'air'
+    if(requested&&actual!==requested)return speak(result.answer='Сейчас выбран другой объект. Уточните выбор на карте.')
+    result.answer=summary(data).join(' ')
+    result.steps.push('Карточка найдена')
+    if(/проекци|покажи|открой/.test(command))brief.value=data
+    await speak('',summary(data))
+    return
+  }
   const destination=spaceCommand(text)
   if(destination || orbitCommand(text)) {
-    draft.value=''
-    if(destination && atlas.value) atlas.value.go(destination.split('/')[1]||'system')
-    else navigate(destination||'orbit')
+    if(!orbit.value){
+      draft.value=''
+      navigate(destination||'orbit')
+      return
+    }
+    const id=destination?(destination.split('/')[1]||'system'):'earth_daymap'
+    const name=bodies.find(b=>b.id===id)?.name ||
+      ({galaxy:'Млечный Путь',universe:'Вселенная'} as Record<string,string>)[id] || 'Солнечная система'
+    result.steps.push('Объект найден')
+    result.stage='Перелёт'
+    result.answer='Открываю обзор. Цель — '+name+'.'
+    const signal=controller!.signal
+    const reached=await atlas.value?.sceneCommand(id,signal)
+    signal.throwIfAborted()
+    if(!reached){result.answer='Переход прерван.';return}
+    result.steps.push('Сцена открыта')
+    result.answer=name+' на экране, сэр.'
+    if(aloud)await speak(result.answer)
     return
   }
   const signal=controller!.signal
@@ -241,10 +315,11 @@ async function ask(text:string, aloud:boolean) {
   const chat=thread.value
   chats.value=[chat,...chats.value.filter(c=>c.id!==chat.id)]
   chat.messages.push({role:'user',text})
-  draft.value=''
+  if(!orbit.value)draft.value=''
   const start=performance.now()
   const response=await request('chat',{text,history,search:search.value},'Модель')
   if(response.headers.get('Content-Type')?.includes('ndjson')) {
+    if(orbit.value)dock.value.stage='Поиск'
     let first:Promise<Blob>|undefined
     const result=await readBrief(response,data=>{
       signal.throwIfAborted()
@@ -259,6 +334,10 @@ async function ask(text:string, aloud:boolean) {
     timings.value['Поиск']=((performance.now()-start)/1000).toFixed(1).replace('.',',')+' с'
     log('Поиск завершён')
     const lines=summary(result)
+    if(orbit.value){
+      dock.value.answer=lines.join(' ')
+      dock.value.steps.push('Поиск завершён')
+    }
     chat.messages.push({role:'assistant',text:lines.join(' '),brief:result})
     if(result.wiki || result.news?.length || aloud) await speak('',lines,first)
     return
@@ -266,6 +345,7 @@ async function ask(text:string, aloud:boolean) {
   const {answer}=await response.json()
   signal.throwIfAborted()
   chat.messages.push({role:'assistant',text:answer})
+  if(orbit.value)result.answer=answer
   if(aloud) await speak(answer)
 }
 function send() {
@@ -280,6 +360,7 @@ async function mic() {
   if(search.value) unlockSound()
   if(phase.value==='listening' && endCapture) {
     clearTimeout(timer)
+    if(orbit.value)dock.value.stage='Распознаю'
     const finish=endCapture
     endCapture=undefined
     const aloud=voice.value
@@ -290,20 +371,26 @@ async function mic() {
       const response=await request('asr',samples,'Распознавание')
       const {text,projection}=await response.json()
       signal.throwIfAborted()
+      if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
+      if(orbit.value)dock.value.steps.push('Речь распознана')
       if(aloud || (!draft.value.trim() && (spaceCommand(text) || orbitCommand(text) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
   if(busy.value) return stop()
+  const attempt=++micAttempt
+  if(orbit.value)beginCommand()
   opening.value=true
   error.value=''
   try {
-    endCapture=await capture()
+    const finish=await capture(orbit.value)
+    if(attempt!==micAttempt){void finish().catch(()=>{});return}
+    endCapture=finish
     phase.value='listening'
     log('Микрофон включён')
     timer=window.setTimeout(mic,29000)
-  } catch { error.value='Микрофон недоступен. Проверьте разрешение в браузере.' }
-  finally { opening.value=false }
+  } catch { if(attempt===micAttempt)error.value='Микрофон недоступен. Проверьте разрешение в браузере.' }
+  finally { if(attempt===micAttempt)opening.value=false }
 }
 async function attach() {
   const item=file.value?.files?.[0]
@@ -359,7 +446,10 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" v-model:online="search"/>
+      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject">
+        <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
+          :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
+      </Orbit>
       <div v-else-if="voice" class="dashboard">
         <section class="metrics">
           <div>Система</div><b>Локальная модель</b>

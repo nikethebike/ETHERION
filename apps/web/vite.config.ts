@@ -14,11 +14,12 @@ export default defineConfig({
         cpSync(resolve(source,file),resolve(out,file),{recursive:true})
       }
       cpSync('node_modules/cesium/LICENSE.md',resolve(out,'LICENSE.md'))
+      cpSync('node_modules/flag-icons/flags/4x3',resolve(options.dir!,'assets/flags'),{recursive:true})
     }
   }, {
     name: 'asset-licenses',
     generateBundle() {
-      for (const pkg of ['three','d3-geo','d3-array','internmap','topojson-client','world-atlas','satellite.js']) {
+      for (const pkg of ['flag-icons','three','d3-geo','d3-array','internmap','topojson-client','world-atlas','satellite.js']) {
         this.emitFile({type:'asset', fileName:'assets/'+pkg+'-LICENSE.txt',
           source:readFileSync('node_modules/'+pkg+'/LICENSE'+(pkg==='satellite.js'?'.md':''),'utf8')})
       }

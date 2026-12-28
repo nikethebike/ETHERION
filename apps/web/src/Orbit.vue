@@ -4,23 +4,53 @@ import {geoDistance, geoGraticule10, geoOrthographic, geoPath} from 'd3-geo'
 import {feature} from 'topojson-client'
 import type {Topology} from 'topojson-specification'
 import atlas from 'world-atlas/countries-110m.json'
+import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin,Orbit as OrbitIcon,PanelRightClose,PanelRightOpen,Plane,RefreshCw,Satellite,Search,Ship,Sun,X} from '@lucide/vue'
+import OrbitObjectCard from './OrbitObjectCard.vue'
+import {useOrbitRegistry,objectBrief} from './orbitRegistry'
+import type {Brief} from './research'
+const emit=defineEmits<{present:[brief:Brief,project:boolean]}>()
+defineProps<{phase:string,speechError:string}>()
+import {trafficHistory} from './traffic'
+import {useTimeline} from './useTimeline'
 import Earth from './Earth.vue'
 import LaunchCalendar from './LaunchCalendar.vue'
+import WeatherControls from './WeatherControls.vue'
+import type {WeatherFrame,LayerState} from './weatherFields'
+const weatherFrame=ref<WeatherFrame>({})
+const weatherState=reactive<LayerState>({})
 import {bodies} from './space'
 import {useAtlas} from './useAtlas'
-import {satelliteClass} from './satelliteArt'
+
+const collapsed=ref(false)
+const catalog=ref(false)
+const scroll=ref<HTMLElement>()
+const icons={space:OrbitIcon,geo:Satellite,seismic:Activity,air:Plane,ships:Ship,city:MapPin}
+watch(catalog,()=>scroll.value?.scrollTo(0,0))
 const localModel=ref(false)
 const destinations=[{id:'system',name:'Система'},{id:'galaxy',name:'Галактика'},{id:'universe',name:'Вселенная'}]
 const far=ref(false)
 const paused=ref(matchMedia('(prefers-reduced-motion: reduce)').matches)
 const place=ref('')
 const label=computed(()=>[...destinations,...bodies].find(b=>b.id===place.value)?.name)
-function go(id:string) {
+function go(id:string,finish?:(ok:boolean)=>void) {
   following.value=false
   selected.value=''
-  earth.value?.go(id)
+  earth.value?.go(id,finish)
 }
-defineExpose({go,far})
+function sceneCommand(id:string,signal:AbortSignal){
+  if(fallback.value)throw Error('Для перехода нужна 3D-сцена. Сейчас доступна только карта.')
+  if(!ready.value||!earth.value)throw Error('Сцена загружается. Повторите команду чуть позже.')
+  signal.throwIfAborted()
+  return new Promise<boolean>(resolve=>{
+    const cancel=()=>{earth.value?.cancelTravel();resolve(false)}
+    signal.addEventListener('abort',cancel,{once:true})
+    go(id,ok=>{
+      signal.removeEventListener('abort',cancel)
+      resolve(ok)
+    })
+  })
+}
+
 let pendingView:(()=>void)|undefined
 const ready=ref(false)
 function sceneReady(){
@@ -37,10 +67,15 @@ window.addEventListener('hashchange',route)
 onUnmounted(()=>window.removeEventListener('hashchange',route))
 const earth=ref<InstanceType<typeof Earth>>()
 const fallback=ref(false)
-import {cities, fetchLayer, locate, type Point, type Target, type Layer} from './orbit'
+import {categories,cities, fetchLayer, locate, type Point, type Target, type Layer} from './orbit'
 
 const online=defineModel<boolean>('online',{required:true})
 const feeds={
+  worldair:{title:'Рейсы мира',source:'OpenSky · 2 мин',interval:120},
+  sat_weather:{title:categories.sat_weather,source:'CelesTrak · Weather',interval:7200},
+  sat_science:{title:categories.sat_science,source:'CelesTrak · Science',interval:7200},
+  sat_resource:{title:categories.sat_resource,source:'CelesTrak · Resource',interval:7200},
+  sat_galileo:{title:categories.sat_galileo,source:'CelesTrak · Galileo',interval:7200},
   space:{title:'Станции',source:'CelesTrak · SGP4',interval:7200},
   geo:{title:'Спутники GEO',source:'CelesTrak · GEO',interval:7200},
   seismic:{title:'Землетрясения',source:'USGS · M2.5+ / 24 ч',interval:300},
@@ -48,24 +83,30 @@ const feeds={
   ships:{title:'Суда AIS',source:'Fintraffic · Финляндия',interval:30}
 }
 type Feed=keyof typeof feeds
-const keys=Object.keys(feeds) as Feed[]
+const keys:Feed[]=['space','geo','seismic','air','worldair','ships','sat_weather','sat_science','sat_resource','sat_galileo']
+const feedIcon=(key:Feed)=>key==='worldair'?'air':key in categories?'space':key as Layer
 const colors:Record<Layer,string>={space:'#fff300',geo:'#80efc8',air:'#68eaff',seismic:'#ff8056',city:'#dde7ee',ships:'#53aeff'}
-const enabled=reactive({air:false,space:true,geo:true,seismic:true,ships:false})
+const enabled=reactive<Record<Feed,boolean>>({worldair:false,sat_weather:false,sat_science:false,sat_resource:false,sat_galileo:false,air:false,space:true,geo:true,seismic:true,ships:false})
 const data=shallowReactive<Partial<Record<Feed,Awaited<ReturnType<typeof fetchLayer>>>>>({})
 const status=reactive<Partial<Record<Feed,string>>>({})
 const pending=new Map<Feed,AbortController>()
-const now=ref(Date.now())
+const {now,real,utc,live,rate,seek,play,reset:goLive}=useTimeline()
+const pageSize=ref(100)
+watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
 const region=ref<Point>([...center.value])
 const selected=ref('')
 const query=ref('')
+watch(query,q=>{catalog.value=!!q.trim();scroll.value?.scrollTo(0,0)})
 const following=ref(false)
 const night=ref(false)
 const clouds=ref(true)
-const hours=ref(0),lights=ref(true)
+const lights=ref(true)
 const {googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
   conditions,meteoStatus,forecast,frontStatus,marine,seaStatus,stopSea,clearWeather,clearFronts}=useAtlas(online,center,query)
+const visibleWeather=computed(()=>live.value?weather.value:[])
+const visibleFronts=computed(()=>live.value?fronts.value:[])
 function fly(p:Point,h:number){
   if(!ready.value){pendingView=()=>fly(p,h);return}
   selected.value=''
@@ -112,30 +153,74 @@ for(const key of keys) {
   },{immediate:true})
   timers.push(window.setInterval(()=>{if(!document.hidden) update(key)},feeds[key].interval*1000))
 }
-const stations=computed(()=> (data.space?.items||[]).flatMap(item=>{
-  const loc=locate(item.sat!,now.value)
-  return loc?[{...item,...loc}]:[]
-}))
+const stations=computed(()=> {
+  const sources:Feed[]=['space','sat_weather','sat_science','sat_resource','sat_galileo']
+  const seen=new Set((data.geo?.items||[]).map(t=>t.id.slice(1)))
+  return sources.flatMap(k=>data[k]?.items||[]).flatMap(item=>{
+    if(seen.has(item.id.slice(1)))return []
+    seen.add(item.id.slice(1))
+    const loc=locate(item.sat!,now.value)
+    return loc?[{...item,...loc}]:[]
+  })
+})
 // GEO moves slowly in the Earth-fixed frame. Recompute the full group once per minute.
-const geoTime=ref(Date.now())
-timers.push(window.setInterval(()=>{if(!document.hidden)geoTime.value=Date.now()},60000))
+const geoTime=computed(()=>Math.floor(now.value/60000)*60000)
 const geo=computed(()=> (data.geo?.items||[]).flatMap(item=>{
   const loc=locate(item.sat!,geoTime.value)
   return loc?[{...item,...loc}]:[]
 }).sort((a,b)=>a.name.localeCompare(b.name)))
-const ships=computed(()=>[...new Map([...(data.ships?.items||[]),...traffic.value].map(t=>[t.id,t])).values()])
+function recorded(source:()=>Target[],maxAge:number){
+  const archive=trafficHistory()
+  const current=computed(source)
+  watch(current,items=>{
+    if(items.length)archive.add(items)
+    else archive.reset()
+  })
+  return computed(()=>{
+    if(live.value||!current.value.length)return current.value
+    return now.value>real.value?[]:archive.at(now.value,maxAge)
+  })
+}
+const localShips=recorded(()=>data.ships?.items||[],60000)
+const streamShips=recorded(()=>traffic.value,30000)
+const worldAir=recorded(()=>data.worldair?.items||[],135000)
+const localAir=recorded(()=>data.air?.items||[],45000)
+const combine=(a:Target[],b:Target[])=>[...new Map([...a,...b].map(t=>[t.id,t])).values()]
+const ships=computed(()=>combine(localShips.value,streamShips.value))
+const flights=computed(()=>combine(worldAir.value,localAir.value))
+const quakes=computed(()=>(data.seismic?.items||[]).filter(t=>t.observed!=null&&
+  t.observed<=now.value&&t.observed>now.value-86400000))
+function count(key:Feed){
+  if(key==='seismic')return quakes.value.length
+  if(key==='air')return localAir.value.length
+  if(key==='ships')return localShips.value.length
+  if(key==='worldair')return worldAir.value.length
+  return data[key]?.items.length
+}
 const pad=ref<Target>()
 function showPad(target:Target){
   pad.value=target
   focus(target)
 }
 watch(online,on=>{if(!on)pad.value=undefined})
-const targets=computed(()=>[...(pad.value?[pad.value]:[]),...places.value,...stations.value,...data.air?.items||[],...ships.value,...data.seismic?.items||[],...cities,...geo.value])
+const targets=computed(()=>[...(pad.value?[pad.value]:[]),...places.value,...stations.value,...flights.value,...ships.value,...quakes.value,...cities,...geo.value])
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
+const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
+function selectedBrief(){return object.value?objectBrief(object.value):undefined}
+defineExpose({sceneCommand,go,far,selectedBrief})
 const normalized=(value:string)=>value.toLowerCase().replace(/[\s-]+/g,'')
 const matches=computed(()=>{
   const term=normalized(query.value)
-  return targets.value.filter(t=>t.id.startsWith('city-')||normalized(t.name).includes(term)||(t.sat&&t.id.slice(1)===term))
+  if(!term)return targets.value
+  const exact:Target[]=[],names:Target[]=[],other:Target[]=[]
+  for(const t of targets.value){
+    const name=normalized(t.name)
+    if(name===term||t.id.slice(1)===term)exact.push(t)
+    else if(name.startsWith(term))names.push(t)
+    else if(t.id.startsWith('city-')||name.includes(term)||normalized(t.family||'').includes(term)||
+      t.search?.toLowerCase().includes(query.value.toLowerCase().trim()))other.push(t)
+  }
+  return [...exact,...names,...other]
 })
 function belt() {
   following.value=false
@@ -147,11 +232,13 @@ const worlds=computed(()=>!fallback.value && query.value.trim()
 function chooseFirst() {
   if(worlds.value.length) go(worlds.value[0].id)
   else if(matches.value.length) focus(matches.value[0])
-  else search()
+  else {catalog.value=true;void search()}
 }
 function focus(t:Target,useLocal=false) {
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
   localModel.value=useLocal
+  collapsed.value=false
+  scroll.value?.scrollTo(0,0)
   selected.value=t.id
   earth.value?.focus(t,false,useLocal)
   center.value=t.point
@@ -165,7 +252,7 @@ watch(current,t=>{
     if(!t.sat) earth.value?.focus(t,true)
   }
 })
-timers.push(window.setInterval(()=>{if(!document.hidden) now.value=Date.now()},1000))
+
 onUnmounted(()=>{timers.forEach(id=>clearInterval(id)); pending.forEach(j=>j.abort())})
 
 const world=atlas as unknown as Topology
@@ -217,11 +304,25 @@ function move(e:PointerEvent) {
 </script>
 
 <template>
-  <div class="orbit">
+  <div class="orbit" :class="{collapsed,inspecting:!!object}">
+    <OrbitObjectCard v-if="object&&current" :key="object.id" :object="object" :loading="looking" :partial="partial" :phase="phase"
+      @close="selected=''" @refresh="refresh" @missing="missingPhoto"
+      @speak="emit('present',objectBrief(object),false)" @project="emit('present',objectBrief(object),true)">
+        <div v-if="speechError" role="status">{{speechError}}</div>
+        <div v-if="current.sat && !fallback" class="viewpoints">
+          <button @click="following=true;earth?.focus(current,true,localModel)">{{current.layer==='geo'?'Дрейф · 24 ч':'Орбита · 45 мин'}}</button>
+          <button @click="focus(current)">Крупный план</button>
+          <button v-if="current.layer==='geo'" @click="focus(current,!localModel)">{{localModel?'Ракурсы GEV':'3D'}}</button>
+        </div>
+        <small v-else-if="current.sat">Проекция на поверхность · {{current.layer==='geo'?'24 ч':'45 мин'}}</small>
+        <button v-if="current.sat||current.layer==='air'||current.layer==='ships'" @click="following?following=false:focus(current,localModel)">{{following?'Открепить камеру':'Следить'}}</button>
+    </OrbitObjectCard>
+    <div class="stage">
     <div class="scene" :class="{night}">
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
       <Earth v-if="!fallback" ref="earth" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
-        :google-key="googleKey" :weather="weather" :fronts="fronts" :lights="lights" :hours="hours" @google="googleStatus=$event"
+        :google-key="googleKey" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
+        :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
         :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
         :trail="trajectory" :following="following" :colors="colors" @select="focus" @manual="following=false"
         @view="(point,factor)=>{center=point;zoom=factor}" @fallback="fallback=true;zoom=1"/>
@@ -263,9 +364,126 @@ function move(e:PointerEvent) {
         <button @click="scale(1.5)" aria-label="Приблизить">+</button>
         <button :aria-pressed="night" @click="night=!night">ПНВ</button>
       </div>
-      <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{hours?' · Свет '+(hours>0?'+':'')+hours+' ч':''}}</div>
+      <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
     </div>
-    <div class="panel">
+    <slot/>
+    </div>
+    <button v-if="collapsed" class="restore" aria-label="Открыть панель Орбиты" @click="collapsed=false"><PanelRightOpen/></button>
+    <section v-show="!collapsed" class="panel" aria-label="Управление Орбитой">
+      <div class="topline">
+        <Layers3/><b>ОРБИТА</b>
+        <label class="network" :class="{active:online}" title="Поиск в интернете">
+          <input type="checkbox" v-model="online" aria-label="Поиск в интернете"/>
+          <i/>{{online?'В сети':'Локально'}}
+        </label>
+        <button aria-label="Свернуть панель" @click="collapsed=true"><PanelRightClose/></button>
+      </div>
+      <div class="find">
+        <Search/>
+        <input v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
+        <button v-if="online&&!googleKey" :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
+      </div>
+      <div class="switcher">
+        <button :aria-pressed="!catalog" @click="catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length:0}} / {{keys.length}}</span></button>
+        <button :aria-pressed="catalog" @click="catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
+      </div>
+      <details class="virtual">
+        <summary>Часы UTC <b>{{utc.replace('T',' ')}}</b><span>{{live?'Сейчас':rate?rate+'×':'Пауза'}}</span></summary>
+        <input aria-label="Дата и время UTC" type="datetime-local" step="1" :value="utc" @change="seek(Date.parse(($event.target as HTMLInputElement).value+'Z'))"/>
+        <div class="rates">
+          <button @click="seek(now-60000)">−1 мин</button>
+          <button @click="seek(now-20000)">−20 с</button>
+          <button @click="seek(now+20000)">+20 с</button>
+          <button @click="seek(now+60000)">+1 мин</button>
+        </div>
+        <input aria-label="Шкала времени" type="range" min="-86400" max="86400" step="60" :value="(now-real)/1000" @input="seek(real+1000*Number(($event.target as HTMLInputElement).value))"/>
+        <div class="rates">
+          <button v-for="r in [-60,0,1,60,600]" :key="r" :aria-label="r?r+'×':'Пауза часов'" :aria-pressed="!live&&rate===r" @click="play(r)">{{r?r+'×':'Ⅱ'}}</button>
+          <button @click="goLive">Сейчас</button>
+        </div>
+        <small>±24 ч · орбиты по расчёту. Транспорт — до 30 мин истории вкладки. Погода по доступным кадрам.</small>
+      </details>
+      <div class="scroll" ref="scroll">
+      <div v-if="current&&!object" class="card">
+        <button @click="selected=''" aria-label="Снять выбор"><X/></button>
+        <b>{{current.name}}</b>
+        <div>{{current.description}}</div>
+        <small>{{coords(current.point)}}</small>
+      </div>
+      <div v-if="catalog" class="results">
+        <small v-if="placeStatus">{{placeStatus}}</small>
+        <button v-for="b in worlds" :key="b.id" @click="go(b.id)"><OrbitIcon/> {{b.name}}</button>
+        <button v-for="t in matches.slice(0,pageSize)" :key="t.id" :aria-pressed="selected===t.id" @click="focus(t)">
+          <component :is="icons[t.layer]" :style="{color:colors[t.layer]}"/><span>{{t.name}}</span><ChevronRight/>
+        </button>
+        <button v-if="matches.length>pageSize" @click="pageSize+=100">Показать ещё · {{matches.length-pageSize}}</button>
+        <small v-if="!matches.length && !worlds.length">Нет совпадений</small>
+      </div>
+
+      <div v-show="!catalog">
+        <div v-if="online" class="group">
+          <h3>Отслеживание</h3>
+          <small v-if="!live">На шкале · {{flights.length}} бортов, {{ships.length}} судов, {{quakes.length}} событий</small>
+          <div v-for="key in keys" :key="key" class="layer-row" :class="{on:enabled[key]}" :style="{'--signal':colors[feedIcon(key)]}">
+            <label>
+              <component :is="icons[feedIcon(key)]"/>
+              <span>{{feeds[key].title}} <b v-if="data[key]">{{count(key)}}</b></span>
+              <small>{{feeds[key].source}}</small>
+              <input type="checkbox" v-model="enabled[key]" :aria-label="feeds[key].title"/>
+            </label>
+            <button v-if="enabled[key]" class="refresh" :disabled="status[key]==='Приём…'" :aria-label="'Обновить · '+feeds[key].title" :title="status[key] || (data[key]?clock(data[key]!.time)+' UTC':'Обновить')" @click="update(key)">
+              <RefreshCw />
+            </button>
+            <small v-if="status[key]==='Нет связи'" class="failed">Нет связи</small>
+          </div>
+          <button v-if="geo.length && !fallback" class="area" @click="belt"><OrbitIcon/> Весь пояс GEO <ChevronRight/></button>
+          <button v-if="enabled.air" class="area" @click="scan">Искать вокруг центра · {{coords(region)}}</button>
+          <small v-else class="notice-air">При включении авиации ADSB.lol получит центр карты.</small>
+        </div>
+        <small v-else class="notice-air">Локальная карта · {{cities.length}} городов. Для сетевых слоёв включите поиск в интернете вверху панели.</small>
+        <div v-if="!fallback" class="group">
+          <h3>Земля</h3>
+          <label class="cloud"><Cloud/> Облака <small>{{weatherFrame.observing?'Фон скрыт':'Статичные'}}</small>
+            <input type="checkbox" :checked="clouds&&!weatherFrame.observing" :disabled="weatherFrame.observing" @change="clouds=!clouds"/>
+          </label>
+      <details v-if="!fallback" class="atlas">
+        <summary><Sun/>Освещение</summary>
+        <label><input type="checkbox" v-model="lights"/> Огни городов</label>
+        <small>Освещение следует за часами UTC вверху панели.</small>
+      </details>
+      <details class="atlas" v-if="online&&!fallback">
+        <summary><Building2/>Здания Google 3D Tiles</summary>
+        <small>Сначала выберите город. Карта Google Maps использует ключ Map Tiles API из этой вкладки. Запросы могут тарифицироваться.</small>
+        <input type="password" v-model="keyInput" autocomplete="off" placeholder="Ключ Map Tiles API" aria-label="Ключ Map Tiles API"/>
+        <button :disabled="!keyInput.trim()" @click="googleKey=keyInput.trim();keyInput='';fly([...center],4600)">Включить 3D здесь</button>
+        <small>{{googleStatus}}</small>
+        <button v-if="googleKey" @click="googleKey=''">Отключить и вернуть поиск городов</button>
+      </details>
+      <details class="atlas" v-if="online&&!fallback">
+        <summary><CloudRain/>Погода и фронты</summary>
+        <WeatherControls :epoch="live?undefined:now" :state="weatherState" @frame="weatherFrame=$event" @fly="fly"/>
+        <small v-if="!live">Для Open-Meteo и фронтов верните часы в режим «Сейчас».</small>
+        <small>Open-Meteo · 25 точек вокруг центра карты. Белый — облачность, синий — осадки, стрелка — направление ветра.</small>
+        <button :disabled="!live" @click="weatherHere">Погода в центре карты</button>
+        <small>{{meteoStatus}}</small>
+        <button v-if="weather.length" @click="clearWeather">Убрать погоду</button>
+        <button :disabled="!live" @click="forecast();fly([-99,39],6200000)">Фронты NOAA · Северная Америка</button>
+        <small v-if="frontStatus">{{frontStatus}} · холодный — синий, тёплый — красный, окклюзия — фиолетовый, стационарный — жёлтый</small>
+        <button v-if="fronts.length" @click="clearFronts">Убрать фронты</button>
+      </details>
+      <details class="atlas" v-if="online&&!fallback">
+        <summary><Ship/>Морской трафик</summary>
+        <button @click="enabled.ships=true;fly([24.65,59.86],215000)">Финский залив · Fintraffic</button>
+        <button @click="marine">AISStream · район центра карты</button>
+        <small>{{seaStatus || 'Поток по выбранному району требует ключ AISStream. Для Финляндии ключ не нужен.'}}</small>
+        <button v-if="seaStatus" @click="stopSea">Отключить поток</button>
+      </details>
+
+        </div>
+        <div v-if="online||!fallback" class="group">
+          <h3>Космос</h3>
+          <small v-if="online&&!live">Календарь запусков привязан к реальному времени.</small>
+          <LaunchCalendar v-if="online" :now="real" @pad="showPad"/>
       <div v-if="!fallback" class="cosmos">
         <button v-for="d in destinations" :key="d.id" :aria-pressed="place===d.id" @click="go(d.id)">{{d.name}}</button>
         <select aria-label="Небесное тело" :value="place||'earth_daymap'" @change="go(($event.target as HTMLSelectElement).value)">
@@ -274,112 +492,28 @@ function move(e:PointerEvent) {
         </select>
         <button :aria-pressed="paused" @click="paused=!paused">{{paused?'Пуск':'Пауза'}}</button>
       </div>
-      <label class="online"><input type="checkbox" v-model="online"/>Поиск в интернете</label>
-      <div class="find">
-        <input v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
-        <button v-if="online&&!googleKey" :disabled="query.trim().length<2" @click="search">Города</button>
-      </div>
-      <small v-if="placeStatus">{{placeStatus}}</small>
-      <div v-if="places.length" class="places">
-        <button v-for="city in places" :key="city.id" @click="focus(city)">{{city.name}}</button>
-      </div>
-      <LaunchCalendar v-if="online" :now="now" @pad="showPad"/>
-      <details v-if="!fallback" class="atlas">
-        <summary>Свет и время</summary>
-        <label><input type="checkbox" v-model="lights"/> Огни городов</label>
-        <label>Смещение освещения · {{hours}} ч
-          <input type="range" min="-12" max="12" v-model.number="hours"/>
-        </label>
-        <button @click="hours=0">Текущее время</button>
-        <small>Позиции объектов и погода остаются текущими.</small>
-      </details>
-      <details class="atlas" v-if="online&&!fallback">
-        <summary>Здания Google 3D Tiles</summary>
-        <small>Сначала выберите город. Карта Google Maps использует ключ Map Tiles API из этой вкладки. Запросы могут тарифицироваться.</small>
-        <input type="password" v-model="keyInput" autocomplete="off" placeholder="Ключ Map Tiles API" aria-label="Ключ Map Tiles API"/>
-        <button :disabled="!keyInput.trim()" @click="googleKey=keyInput.trim();keyInput='';fly([...center],4600)">Включить 3D здесь</button>
-        <small>{{googleStatus}}</small>
-        <button v-if="googleKey" @click="googleKey=''">Отключить и вернуть поиск городов</button>
-      </details>
-      <details class="atlas" v-if="online&&!fallback">
-        <summary>Погода и фронты</summary>
-        <small>Open-Meteo · 25 точек вокруг центра карты. Белый — облачность, синий — осадки, стрелка — направление ветра.</small>
-        <button @click="weatherHere">Погода в центре карты</button>
-        <small>{{meteoStatus}}</small>
-        <button v-if="weather.length" @click="clearWeather">Убрать погоду</button>
-        <button @click="forecast();fly([-99,39],6200000)">Фронты NOAA · Северная Америка</button>
-        <small v-if="frontStatus">{{frontStatus}} · холодный — синий, тёплый — красный, окклюзия — фиолетовый, стационарный — жёлтый</small>
-        <button v-if="fronts.length" @click="clearFronts">Убрать фронты</button>
-      </details>
-      <details class="atlas" v-if="online&&!fallback">
-        <summary>Морской трафик</summary>
-        <button @click="enabled.ships=true;fly([24.65,59.86],215000)">Финский залив · Fintraffic</button>
-        <button @click="marine">AISStream · район центра карты</button>
-        <small>{{seaStatus || 'Поток по выбранному району требует ключ AISStream. Для Финляндии ключ не нужен.'}}</small>
-        <button v-if="seaStatus" @click="stopSea">Отключить поток</button>
-      </details>
-      <label v-if="!fallback" class="online"><input type="checkbox" v-model="clouds"/>Облака · статичный слой</label>
-      <div v-if="!online" class="hint">Локальная карта · {{cities.length}} городов</div>
-      <template v-else>
-        <div v-for="key in keys" :key="key" class="row">
-          <label :style="{color:colors[key]}"><input type="checkbox" v-model="enabled[key]"/> {{feeds[key].title}} · {{data[key]?.items.length??'—'}}</label>
-          <small>{{feeds[key].source}}</small>
-          <button v-if="enabled[key]" :disabled="status[key]==='Приём…'" @click="update(key)">
-            {{status[key] || (data[key]?clock(data[key]!.time):'')}} ↻
-          </button>
+
         </div>
-        <button v-if="geo.length && !fallback" class="area" @click="belt">Весь пояс GEO · {{geo.length}}</button>
-        <button v-if="enabled.air" class="area" @click="scan">Искать вокруг центра · сейчас {{coords(region)}}</button>
-        <small v-else>При включении авиации ADSB.lol получит центр карты.</small>
-      </template>
-      <div v-if="current" class="card">
-        <button @click="selected=''" aria-label="Снять выбор">×</button>
-        <b>{{current.name}}</b>
-        <div v-if="current.sat">NORAD {{current.id.slice(1)}}</div>
-        <small v-if="current.layer==='geo' && !fallback">{{localModel?'Условная 3D-модель ETHERION':"God’s Eye View · "+(satelliteClass(current)==='imaging'?'наблюдение':'связь')}}</small>
-        <div>{{current.detail}}</div>
-        <small>{{coords(current.point)}}</small>
-        <div v-if="current.sat && !fallback" class="viewpoints">
-          <button @click="following=true;earth?.focus(current,true,localModel)">{{current.layer==='geo'?'Дрейф · 24 ч':'Орбита · 45 мин'}}</button>
-          <button @click="focus(current)">Крупный план</button>
-          <button v-if="current.layer==='geo'" @click="focus(current,!localModel)">{{localModel?'Ракурсы GEV':'3D'}}</button>
-        </div>
-        <small v-else-if="current.sat">Проекция на поверхность · {{current.layer==='geo'?'24 ч':'45 мин'}}</small>
-        <button v-if="current.sat||current.layer==='air'||current.layer==='ships'" @click="following?following=false:focus(current,localModel)">{{following?'Открепить камеру':'Следить'}}</button>
       </div>
-      <div class="results">
-        <button v-for="b in worlds" :key="b.id" @click="go(b.id)">✦ {{b.name}}</button>
-        <button v-for="t in matches" :key="t.id" :aria-pressed="selected===t.id" @click="focus(t)">
-          <span :style="{color:colors[t.layer]}">●</span> {{t.name}}
-        </button>
-        <small v-if="!matches.length && !worlds.length">Нет совпадений</small>
       </div>
-      <small>{{fallback?'Резервная карта · 3D недоступно':'CesiumJS'}} · ПНВ — цветовой фильтр</small>
-    </div>
+      <div class="readout"><Crosshair/>{{coords(center)}}<span>{{fallback?'2D':clock(now)+' UTC'}}</span></div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.find{display:flex;gap:6px}
-.find input{flex:1}
-.atlas,.places{border:1px solid #333d45;background:#11171c;padding:9px}
-.atlas summary{cursor:pointer;font-weight:700}
-.atlas[open]>*:not(summary){display:block;width:100%;margin-top:8px}
-.places{display:grid;gap:8px}
-.atlas :is(button,input),.find button,.places button{background:#202a31;padding:7px;border-radius:4px}
-.atlas input:not([type=checkbox]){width:100%}
-.atlas input[type=range]{accent-color:var(--accent)}
-.places{max-height:160px;overflow:auto;flex-shrink:0}
-.places button{text-align:left}
-.find button:disabled{opacity:.5}
-.cosmos{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.cosmos>*{padding:8px 3px;border:1px solid #353d49;background:#161c23;font:600 12px var(--body);border-radius:3px}
-.cosmos select{grid-column:span 2;color:var(--accent)}
-.cosmos button[aria-pressed=true]{border-color:#968f30}
-.orbit{display:grid;grid-template-columns:1fr 320px;min-height:0;flex:1;background:#080b0f}
+.virtual{padding:10px var(--gutter);border-bottom:1px solid var(--line);font:11px var(--mono);max-height:40%;overflow:auto}
+.virtual summary{display:flex;cursor:pointer;align-items:center;justify-content:space-between}
+.virtual span{color:var(--accent)}
+.virtual input{width:100%;margin:8px 0;accent-color:var(--accent)}
+.rates{display:flex;gap:4px;margin-bottom:8px}
+.rates button{background:#242424;padding:6px 2px;flex:1}
+
+.orbit{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,23vw,370px);min-height:0;flex:1;position:relative;background:#080b0f}
 .scene{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;background:radial-gradient(circle,#16303d 0%,transparent 68%),radial-gradient(#9fb9ce44 .65px,transparent 1px) 0 0/37px 37px}
 .scene svg{position:absolute;width:min(100%,100cqh);aspect-ratio:1;touch-action:none;cursor:grab}
-.scene{container-type:size}
+.stage{position:relative;container-type:size;display:flex;flex-direction:column;min-height:0}
+.scene{container-type:size;flex:1}
 .scene svg:active{cursor:grabbing}
 .night svg,.night :deep(canvas){filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(1.35)}
 .stamp,.position,.controls{position:absolute;font:12px/1.7 var(--mono);letter-spacing:.08em;z-index:1;text-shadow:0 1px 4px #000}
@@ -387,25 +521,104 @@ function move(e:PointerEvent) {
 .stamp{top:14px;color:var(--accent)}
 .position,.controls{bottom:36px}
 .controls{right:14px;display:flex;gap:4px}
-.controls button,.area{background:#12191fdf;border:1px solid #33434b;padding:6px 11px}
+.controls button{background:#12191fdf;border:1px solid #33434b;padding:6px 11px}
 button[aria-pressed=true],.card b,.card button{color:var(--accent)}
-.panel{display:flex;flex-direction:column;gap:12px;padding:20px;overflow:auto;background:#101214;border-left:1px solid var(--line);font-size:13px}
-.row{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding-top:10px}
-.row button{grid-column:2;grid-row:1/3;font:11px var(--mono)}
-small,.hint{color:#a1b0ba;font:11px/1.45 var(--mono)}
-input{accent-color:var(--accent)}
-input[type=search],.card{padding:10px;background:#1a2025;border:1px solid #354047}
-.card button:first-child{float:right;font-size:18px}
-.card .viewpoints{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.card .viewpoints button{font-size:12px;border:1px solid #494935;padding:5px}
-.results{overflow:auto;min-height:120px;flex:1}
-.results button{display:block;width:100%;text-align:left;padding:7px;border-bottom:1px solid var(--line)}
-.results button:hover{background:#1d252b}
+.orbit.collapsed{grid-template-columns:1fr;grid-template-rows:1fr}
+.restore{position:absolute;right:14px;top:50px;z-index:2;background:#101010;border:1px solid #444;padding:10px;color:var(--accent)}
+.panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:#0d0d0d;border-left:1px solid var(--line);font-size:13px;--gutter:18px}
+.panel :deep(.lucide){width:17px;height:17px}
+.topline,.find,.switcher,.readout,.network,.cloud,.area,.results button,.refresh,.atlas summary{display:flex;align-items:center}
+.topline{padding:16px var(--gutter);gap:10px}
+.topline>svg,.topline b{color:var(--accent)}
+.topline b{letter-spacing:.13em;font-weight:800;font-size:15px}
+.topline button{padding:5px;color:#bbb}
+.network{margin-left:auto;position:relative;cursor:pointer;gap:6px;border:1px solid var(--line);border-radius:3px;padding:4px 8px;color:#bbb;font:11px var(--mono)}
+.network input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.network:focus-within,.find:focus-within{outline:1px solid var(--accent)}
+.network i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.network.active i{color:var(--accent);box-shadow:0 0 7px #fff30066}
+.find{margin:0 var(--gutter);border:1px solid #333;border-radius:4px;background:#171717;padding:0 10px;gap:9px;color:#aaa}
+.find input{flex:1;outline:none;height:39px;color:white}
+.find button{font-weight:700;font-size:12px;padding-left:9px;border-left:1px solid #444}
+.find button:enabled{color:var(--accent)}
+.switcher{padding:6px var(--gutter) 0;border-bottom:1px solid var(--line);gap:16px}
+.switcher button{flex:1;font-weight:800;padding:11px 0;border-bottom:2px solid transparent;border-radius:0;color:#aaa}
+.switcher button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.switcher span{font:11px var(--mono);margin-left:5px}
+.scroll{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#454545 transparent;overscroll-behavior:contain}
+.group{padding:0 var(--gutter) 10px}
+.group+.group{border-top:1px solid var(--line)}
+h3{display:flex;align-items:center;gap:8px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.14em;color:#aaa;margin:16px 0 6px}
+h3:before{content:'';width:12px;height:2px;background:var(--accent)}
+.layer-row{position:relative}
+.layer-row label{display:grid;grid-template-columns:25px 1fr 36px;grid-template-rows:auto auto;align-items:center;padding:9px 0;cursor:pointer}
+.layer-row+.layer-row,.atlas,.panel :deep(.calendar){border-top:1px solid #222}
+.layer-row svg,.layer-row input{grid-row:1/3}
+.layer-row label>svg{color:#999}
+.layer-row.on label>svg,.layer-row b{color:var(--signal)}
+.layer-row span,.cloud,.atlas summary{font-weight:700}
+.layer-row b{font:500 11px var(--mono);padding-left:4px}
+small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
+.layer-row small{grid-column:2;padding-right:34px}
+.layer-row input,.cloud input{appearance:none;grid-column:3;width:32px;height:18px;border-radius:12px;margin:0 0 0 auto;background:#363636;padding:3px;cursor:pointer}
+.layer-row input:before,.cloud input:before{content:'';display:block;width:12px;height:12px;border-radius:50%;background:#aaa;transition:transform .16s}
+.layer-row input:checked,.cloud input:checked{background:var(--accent)}
+.layer-row input:checked:before,.cloud input:checked:before{background:#111;transform:translateX(14px)}
+.refresh{position:absolute;right:39px;top:calc(50% - 15px);padding:8px;color:#999}
+.refresh svg.lucide{width:14px;height:14px}
+.layer-row .failed{padding:0;position:absolute;right:70px;bottom:9px;color:#ff9579;background:#0d0d0d}
+.area,.atlas button,.atlas input:not([type=checkbox],[type=range]),.cosmos>*,.card button:not(:first-child),.viewpoints button{background:#1c1c1c;border:1px solid #333;font:700 12px var(--body);padding:8px;border-radius:4px}
+.area{width:100%;gap:8px;margin-top:5px}
+.area svg:last-child,.results svg:last-child:not(:first-child){margin-left:auto;color:#888}
+.notice-air{display:block;margin:9px 0 3px}
+.scroll>.notice-air,.scroll>div>.notice-air{margin:12px var(--gutter)}
+.cloud,.atlas summary,.panel :deep(.calendar summary){gap:9px;min-height:40px;cursor:pointer}
+.cloud svg,.atlas summary svg{color:#aaa}
+.cloud small{margin-left:auto}
+.cloud input{margin-left:4px}
+.atlas summary{list-style:none}
+.atlas summary:after,.panel :deep(.calendar summary:after){content:'';margin-left:auto;width:6px;height:6px;transform:rotate(45deg);border-right:1px solid #aaa;border-bottom:1px solid #aaa;margin-right:5px}
+.atlas[open] summary:after,.panel :deep(.calendar[open] summary:after){transform:rotate(225deg)}
+.atlas[open]{padding-bottom:10px}
+.atlas[open]>*:not(summary){display:block;width:100%;margin:6px 0;accent-color:var(--accent)}
+.atlas input{accent-color:var(--accent)}
+.atlas input[type=range]{width:100%}
+.cosmos{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
+.cosmos select{grid-column:span 2;color:var(--accent)}
+.card{background:#191919;border-left:2px solid var(--accent);padding:12px;margin:12px var(--gutter);overflow-wrap:anywhere;line-height:1.75}
+.card>button:first-child{float:right;padding:3px}
+.viewpoints{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+.card>button:last-child{display:block;margin-top:6px}
+.results{padding:8px var(--gutter)}
+.results button{width:100%;gap:10px;text-align:left;padding:10px 0;border-bottom:1px solid #222}
+.results span{overflow-wrap:anywhere}
+.readout{justify-content:space-between;gap:7px;border-top:1px solid var(--line);padding:11px var(--gutter);background:#121212}
+.readout span{margin-left:auto}
+.readout svg{color:var(--accent)}
+.panel :is(button:enabled,summary,.layer-row label,.cloud):hover{color:var(--accent)}
 @media(max-width:800px){
-.orbit{grid-template-columns:1fr;grid-template-rows:48% 52%}
-.panel{padding:12px;gap:8px}
+.orbit{grid-template-columns:1fr;grid-template-rows:46% 54%}
+.panel{--gutter:14px;border:0;border-top:1px solid #333}
+.topline{padding:7px var(--gutter)}
+.switcher{padding-top:0}
+.switcher button{padding:7px 0}
+.readout{display:none}
 .position{top:14px;right:12px;left:auto;bottom:auto}
 .stamp,.position{font-size:10px}
 .controls{bottom:32px;right:6px}
+}
+@media(max-height:560px) and (max-width:800px){
+.orbit:not(.collapsed){grid-template-columns:minmax(0,1fr) min(320px,50%);grid-template-rows:1fr}
+}
+@media(min-width:1060px){
+  .orbit.inspecting{grid-template-columns:clamp(320px,23vw,375px) minmax(0,1fr) clamp(322px,23vw,370px)}
+  .orbit.inspecting.collapsed{grid-template-columns:clamp(320px,23vw,375px) minmax(0,1fr)}
+}
+@media(max-width:1059px){
+  .orbit.inspecting .intel{position:absolute;inset:0 auto 0 0;width:min(330px,90%);z-index:4;box-shadow:8px 0 36px #0007}
+}
+@media(max-width:800px) and (min-height:561px){
+  .orbit:not(.collapsed){grid-template-rows:62% 38%}
+  .orbit.inspecting .intel{inset:62% 0 0;width:100%;border-top:1px solid var(--line)}
 }
 </style>

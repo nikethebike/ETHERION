@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {ArrowUpRight, Volume2, VolumeX, Square, X, Radio, RotateCw} from '@lucide/vue'
 import Globe from './Globe.vue'
 import {assembleSound, dockSound, duckSound, effects, retractSound, toggleEffects} from './projectionSound'
@@ -8,8 +8,13 @@ import {link, summary, type Brief} from './research'
 
 const props=defineProps<{data:Brief, phase:string, current:number, error:string, voiceLevel:()=>number}>()
 defineEmits<{close:[], stop:[], play:[]}>()
+const OrbitModel=defineAsyncComponent(()=>import('./OrbitModel.vue'))
+const failedImage=ref(false)
 const photo=computed(()=>{
   const p=props.data.photo
+  if(failedImage.value)return null
+  if(props.data.orbit&&p&&/^https:\/\/(?:t\.plnspttrs\.net|(?:thumb|upload)\.wikimedia\.org)\//.test(p.src)
+    &&/^https:\/\/(?:www\.planespotters\.net\/photo|commons\.wikimedia\.org\/wiki)\//.test(p.source))return p
   return p && /^data:image\/(?:jpeg|png);base64,/.test(p.src) &&
     p.source.startsWith('https://commons.wikimedia.org/wiki/File:') ? p : null
 })
@@ -28,7 +33,9 @@ function rebuild() {
 const active=computed(()=>props.phase!=='ready')
 const stage=computed(()=>!props.data.complete ? props.error?'Поиск прерван':'Сбор данных' :
   props.phase==='speaking'?'Говорю':props.phase==='thinking'?'Синтез речи':'Обзор')
-const steps=computed(()=>[
+const steps=computed(()=>props.data.orbit?[
+  ['Объект',true],['Параметры',true],['Источники',true],['Проекция',true]
+]:[
   ['Запрос',true],['Википедия',!!props.data.wiki],['Google Новости',!!props.data.news?.length],
   ['Проекция',props.data.complete]
 ])
@@ -64,13 +71,14 @@ const steps=computed(()=>[
         <h1>{{data.subject}}</h1>
         <div class="code-label live" role="status"><Radio/> {{stage}}</div>
         <div class="sphere">
-          <Globe :scanning="!data.complete" :speaking="phase==='speaking'" :portrait="!!photo" :voice-level="voiceLevel"/>
-          <AssistantMark v-if="!photo" mark class="projection-mark"
+          <Globe :scanning="!data.complete" :speaking="phase==='speaking'" :portrait="!!photo||!!data.orbit" :voice-level="voiceLevel"/>
+          <div v-if="data.orbit&&!photo" class="model"><OrbitModel :model="data.orbit.media.model"/></div>
+          <AssistantMark v-if="!photo&&!data.orbit" mark class="projection-mark"
                          :phase="!data.complete?'thinking':phase"/>
           <div class="reticle" aria-hidden="true"><i v-for="i in 4" :key="i"></i></div>
           <template v-if="photo">
-            <a class="portrait" :href="photo.source" target="_blank" rel="noopener noreferrer">
-              <img :src="photo.src" :alt="data.wiki?.title || data.subject"/>
+            <a class="portrait" :class="{wide:!!data.orbit}" :href="photo.source" target="_blank" rel="noopener noreferrer">
+              <img referrerpolicy="no-referrer" @error="failedImage=true" :src="photo.src" :alt="data.wiki?.title || data.subject"/>
             </a>
             <svg class="bracket" viewBox="0 0 200 260" preserveAspectRatio="none" aria-hidden="true">
               <path d="M1 43 V17 L17 1 H52 M148 1 H199 V43 M199 217 V243 L183 259 H148 M52 259 H1 V217"
@@ -84,6 +92,7 @@ const steps=computed(()=>[
             · <a :href="photo.licenseUrl.startsWith('https://creativecommons.org/') ? photo.licenseUrl : photo.source"
                  target="_blank" rel="noopener noreferrer">{{photo.license}}</a>
           </template>
+          <template v-else-if="data.orbit">{{data.orbit.media.caption}}</template>
           <template v-else-if="!data.complete">Поиск изображения</template>
           <template v-else>Без фотографии</template>
         </div>
@@ -95,7 +104,12 @@ const steps=computed(()=>[
       </div>
       <div class="stack facts">
         <div class="code-label">01 &nbsp; / &nbsp; Справка</div>
-        <template v-if="data.wiki">
+        <template v-if="data.orbit">
+          <div class="fragment" v-for="(fact,i) in summary(data)" :key="i" :class="{lit:current===i&&phase==='speaking'}" :style="{'--n':i}">
+            <div class="code-label">{{data.orbit.kind}} · 0{{i+1}}</div>{{fact}}
+          </div>
+        </template>
+        <template v-else-if="data.wiki">
           <a class="fragment" v-for="(fact,i) in data.wiki.facts" :key="i" @animationstart.self="dockSound(i,false)"
              :class="{lit:current===i && phase==='speaking'}" :style="{'--n':i}"
              :href="link(data.wiki.url)" target="_blank" rel="noopener noreferrer">
@@ -107,8 +121,15 @@ const steps=computed(()=>[
         <p v-else>{{data.failed.includes('wiki')?'Википедия недоступна.':'Нет однозначной справки. Уточните имя или название.'}}</p>
       </div>
       <div class="stack press">
-        <div class="code-label">02 &nbsp; / &nbsp; Google Новости</div>
-        <template v-if="data.news?.length">
+        <div class="code-label">02 &nbsp; / &nbsp; {{data.orbit?'Параметры':'Google Новости'}}</div>
+        <template v-if="data.orbit">
+          <div class="fragment">{{Object.values(data.orbit.identity).join(' · ')}}</div>
+          <div class="fragment">{{Object.entries(data.orbit.telemetry).map(([k,v])=>k+' '+v).join(' · ')}}</div>
+          <div class="fragment"><div class="code-label">Источники</div>
+            <a v-for="s in data.orbit.sources" :key="s.url" class="reference" :href="s.url.startsWith('https://')?s.url:undefined" target="_blank" rel="noopener noreferrer">{{s.name}} ↗ </a>
+          </div>
+        </template>
+        <template v-else-if="data.news?.length">
           <a class="fragment" v-for="(item,i) in data.news" :key="item.url" @animationstart.self="dockSound(i,true)" :style="{'--n':i}"
              :class="{lit:!data.wiki && !i && current===1 && phase==='speaking'}"
              :href="link(item.url)" target="_blank" rel="noopener noreferrer">
@@ -122,11 +143,11 @@ const steps=computed(()=>[
     </div>
     <div class="p-foot" :key="'foot'+sequence">
       <p class="subtitle" aria-live="polite">{{phase==='speaking'?summary(data)[current]:
-        !data.complete?'Поиск открытых источников':data.wiki?'Текст из Википедии · CC BY-SA. Откройте карточку, чтобы прочитать источник.':summary(data)[0]}}</p>
+        data.orbit?'Снимок карточки из Орбиты':!data.complete?'Поиск открытых источников':data.wiki?'Текст из Википедии · CC BY-SA. Откройте карточку, чтобы прочитать источник.':summary(data)[0]}}</p>
       <div class="track">
         <span v-for="[name,done] in steps" :key="String(name)" :class="{done}">{{name}}</span>
       </div>
-      <div class="stamp">{{new Date(data.timestamp).toLocaleString('ru-RU')}} &nbsp; · &nbsp; Заголовки приведены по данным изданий</div>
+      <div class="stamp">{{new Date(data.timestamp).toLocaleString('ru-RU')}} &nbsp; · &nbsp; {{data.orbit?'Орбита · М.А.Р.К':'Заголовки приведены по данным изданий'}}</div>
     </div>
   </div>
 </template>
@@ -299,4 +320,7 @@ canvas {position:absolute;inset:-12.5%;display:block;width:125%;pointer-events:n
  .sphere {max-width:260px}
  .track {font-size:9px}
 }
+.model,.portrait.wide{position:absolute;inset:23% 13%;display:grid;place-items:center}
+.portrait.wide img{object-fit:contain}
+.reference{display:block;color:inherit;font-size:12px}
 </style>

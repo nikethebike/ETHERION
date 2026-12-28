@@ -1,5 +1,5 @@
 // Capture only on user request. The local recognizer takes mono signed PCM at 16 kHz.
-export async function capture() {
+export async function capture(measure=false) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   try {
     const recorder = new MediaRecorder(stream)
@@ -10,7 +10,25 @@ export async function capture() {
       recorder.onerror = reject
     })
     recorder.start()
-    return async () => {
+    let context:AudioContext|undefined
+    let level=()=>0
+    if(measure) {
+      try {
+        context=new AudioContext()
+        const analyser=context.createAnalyser()
+        analyser.fftSize=1024
+        context.createMediaStreamSource(stream).connect(analyser)
+        const samples=new Float32Array(analyser.fftSize)
+        level=()=>{
+          analyser.getFloatTimeDomainData(samples)
+          let energy=0
+          for(const sample of samples) energy+=sample*sample
+          return Math.min(1,Math.log1p(Math.sqrt(energy/samples.length)*32)/2)
+        }
+      } catch { /* Recording can continue without a level meter. */ }
+    }
+    const finish=async () => {
+      void context?.close().catch(()=>{})
       if(recorder.state!=='inactive') recorder.stop()
       stream.getTracks().forEach(t => t.stop())
       const audio = new OfflineAudioContext(1, 1, 16000)
@@ -18,6 +36,7 @@ export async function capture() {
       const pcm = buffer.getChannelData(0).subarray(0, 480000)
       return Int16Array.from(pcm, n => Math.max(-1, Math.min(1, n)) * 32767)
     }
+    return Object.assign(finish,{level})
   } catch (e) {
     stream.getTracks().forEach(t => t.stop())
     throw e

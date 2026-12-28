@@ -4,7 +4,8 @@ import type {Viewer,Model,Matrix4,Cartesian3} from 'cesium'
 declare const Cesium:typeof import('cesium')
 
 export function stationModel(id:string) {
-  return id==='s25544'?'iss':id==='s48274'?'tiangong':/^g\d+$/.test(id)?'geo':undefined
+  const family=({w:'meteo',r:'resource',n:'science',e:'galileo'} as Record<string,string>)[id[0]]
+  return family??(id==='s25544'?'iss':id==='s48274'?'tiangong':/^g\d+$/.test(id)?'geo':undefined)
 }
 
 // Local axes in the Cesium Z-up model frame: forward, port and zenith.
@@ -51,6 +52,7 @@ function illuminate(model:Model,frame:Matrix4,solar:Cartesian3,iss:boolean) {
 }
 
 export function stationController(v:Viewer,report:(message:string)=>void,paused:()=>boolean) {
+  const timeMs=()=>Cesium.JulianDate.toDate(v.clock.currentTime).getTime()
   const C=Cesium.Cartesian3,M=Cesium.Matrix4
   let target:Target|undefined
   let model:Model|undefined
@@ -73,11 +75,11 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
   }
   function update() {
     if(!target) return
-    const now=Date.now()
+    const now=timeMs()
     const frame=orbitalFrame(target,now)
     if(!frame) return stop()
     const filename=stationModel(target.id)
-    const range=filename==='iss'?155:filename==='geo'?(localModel?34:210):filename?95:65
+    const range=filename==='iss'?155:filename==='geo'?(localModel?34:210):filename==='tiangong'?95:filename?18:65
     const close=filename==='geo'?new C(range*.2,-range*.28,range*1.25):new C(range*.64,-range,range*.55)
     const offset=first?(overview?new C(-1600000,-3800000,7600000):close):C.clone(v.camera.position)
     first=false
@@ -89,7 +91,7 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     if(model) {
       model.show=distance<=1200
       model.modelMatrix=frame
-      if(model.ready && (!lastLight || (!paused() && now-lastLight>250))) {
+      if(model.ready && (!lastLight || (!paused() && Math.abs(now-lastLight)>250))) {
         const time=v.clock.currentTime
         const fixed=Cesium.Transforms.computeIcrfToFixedMatrix(time)??Cesium.Transforms.computeTemeToPseudoFixedMatrix(time)
         const sun=Cesium.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(time)
@@ -115,14 +117,14 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     first=true
     overview=wide
     lastLight=0
-    controls.minimumZoomDistance=t.layer==='geo'?14:stationModel(t.id)?65:5
+    controls.minimumZoomDistance=t.layer==='geo'?14:/^s(25544|48274)$/.test(t.id)?65:5
     update()
     const file=stationModel(t.id)
     if(!file || (file==='geo'&&!localModel)) return
     const id=++revision
     report('Загрузка 3D-модели…')
     Cesium.Model.fromGltfAsync({
-      url:'/assets/space/'+file+'.glb',id:t.id,modelMatrix:orbitalFrame(t,Date.now()),
+      url:'/assets/space/'+file+'.glb',id:t.id,modelMatrix:orbitalFrame(t,timeMs()),
       allowPicking:true,enableVerticalExaggeration:false
     }).then(m=>{
       if(id!==revision||v.isDestroyed()) {m.destroy();return}
