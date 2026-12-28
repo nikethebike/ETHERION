@@ -1,0 +1,47 @@
+import {spaceCommand} from './space'
+import {familyFilter} from './satelliteFamilies'
+
+type Intent =
+  | {kind:'camera',destination:string}
+  | {kind:'observe',city:string,filter?:string}
+  | {kind:'family',filter:string}
+  | {kind:'city',city:string}
+  | {kind:'reference'|'chat'|'restricted'|'cancel'}
+
+export function routeIntent(text:string,awaitingCity=false):Intent{
+  const phrase=text.toLowerCase().replace(/ё/g,'е').replace(/[,.:!?…«»]+/g,' ')
+    .replace(/\s+/g,' ').trim().replace(/^(марк|эфирион) /,'')
+    .replace(/^пожалуйста | пожалуйста$/g,'')
+  const destination=spaceCommand(phrase)
+  const place=phrase.match(/^(?:покажи|найди|открой) (?:мне )?(?:на карте )?город (.+)$/)
+  if(place)return {kind:'city',city:place[1]}
+  if(destination)return {kind:'camera',destination}
+  if(/^(открой|покажи|включи|запусти) (мне )?(режим )?(орбит[ау]|глобус|карту мира)$/.test(phrase))
+    return {kind:'camera',destination:'orbit'}
+  const satellite=/(спутник|космическ[а-я]* (аппарат|объект|станци)|орбитальн[а-я]* станци|мкс|старлин[кг]|starlink|satellite)/.test(phrase)
+  const local=/(^| )(над |надо мной|в небе|в моем городе|у меня|с земли|из города|рядом|сейчас|где |пролет|видн|видим|увидеть|наблюдать|на карте)/.test(phrase)
+  const sensitive=/развед|военн|шпион|секретн|nrol|yaogan|military|reconnaissance/.test(phrase)
+  if(sensitive&&(satellite||/nrol|yaogan/.test(phrase))&&(local||/покажи|найди|отследи|координат|позици|располож|орбиту/.test(phrase)))return {kind:'restricted'}
+  const subject=phrase.split(/ (?:в небе|над|из города|надо мной|видны|доступны|сейчас|на карте)(?: |$)/)[0]
+    .replace(/^(?:покажи|найди|открой|включи|какие|сколько|где) (?:мне )?/,'')
+    .replace(/^(?:группировк[ауи]|спутник[иаов]*|слой) /,'')
+  const filter=familyFilter(subject)
+  if(filter&&!/ (?:над|надо мной|видны|увидеть|в небе|из города|в моем городе)/.test(phrase))
+    return {kind:'family',filter}
+  if((satellite||filter)&&(local||/^(покажи|найди|какие) (мне )?(список )?(гражданск(ие|их) )?спутник(и|ов)$/.test(phrase))){
+    const match=phrase.match(/(?:^| )над (?:городом )?(.+)$/) ??
+      phrase.match(/(?:^| )(?:из города|из|в) (?:городе )?(.+)$/)
+    let city=(match?.[1]||'').replace(/ (?:сейчас|сегодня|вечером|можно|видны|пролетают|есть|в небе|на карте)(?: .*|$)/,'')
+    if(/^(моим|моем|моей|моего|мной|нами|нашим|нашего|небе|карте|головой|окне|городом|городе)( |$)/.test(city))city=''
+    return {kind:'observe',city,filter}
+  }
+  if(/^(?:(?:скажи|расскажи)(?: мне)? )?(?:что такое|кто так(?:ой|ая|ие)|найди в интернете) /.test(phrase)
+    ||/^покажи /.test(phrase))return {kind:'reference'}
+  if(awaitingCity){
+    if(/^(отмена|отмени|стоп|закрой)$/.test(phrase))return {kind:'cancel'}
+    if(!/^(что|как|почему|зачем|когда|расскажи|открой|включи|выключи|скажи|напиши|привет) /.test(phrase)
+      &&/^[а-яa-z -]{2,80}$/.test(phrase))
+      return {kind:'observe',city:phrase.replace(/^(?:я живу в |мой город |город |над |в )/,'')}
+  }
+  return {kind:'chat'}
+}

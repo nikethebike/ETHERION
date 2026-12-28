@@ -38,15 +38,15 @@ const thread = computed(()=>chats.value.find(c=>c.id === active.value)!)
 const messages = computed(()=>thread.value.messages)
 const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый разговор'
 import CommandDock from './CommandDock.vue'
-import {bodies,spaceCommand} from './space'
+import {bodies} from './space'
+import {routeIntent} from './orbitIntent'
+import type {Target} from './orbit'
 const Orbit = defineAsyncComponent(()=>import('./Orbit.vue'))
 const atlas=ref<InstanceType<typeof Orbit>>()
 const isOrbit=()=>['#orbit','#space'].includes(location.hash.split('/')[0])
 const orbit = ref(isOrbit())
 const voice = ref(location.hash !== '#chat')
-function orbitCommand(text:string) {
-  return /^(?:(?:марк|эфирион)[, ]+)?(?:открой|покажи|включи|запусти) (?:мне )?(?:режим )?(?:орбит[ау]|глобус|карту мира)[.!?]*$/i.test(text.trim())
-}
+
 const menu = ref(false)
 const query = ref('')
 const draft = ref('')
@@ -268,11 +268,84 @@ function presentObject(data:Brief,project:boolean){
   if(project)brief.value=data
   void run(()=>speak('',summary(data)))
 }
+async function openAtlas(signal:AbortSignal){
+  if(!orbit.value){
+    draft.value=''
+    orbit.value=voice.value=true
+    navigate('orbit')
+  }
+  if(atlas.value)return atlas.value
+  return new Promise<InstanceType<typeof Orbit>>((resolve,reject)=>{
+    const cancel=()=>{cleanup();reject(Error('Не удалось открыть Орбиту.'))}
+    const timer=window.setTimeout(cancel,15000)
+    const cleanup=()=>{
+      clearTimeout(timer)
+      unwatch()
+      signal.removeEventListener('abort',cancel)
+    }
+    const unwatch=watch(atlas,view=>{if(view){cleanup();resolve(view)}},{flush:'post'})
+    signal.addEventListener('abort',cancel,{once:true})
+  })
+}
+async function observationCommand(text:string,city:string,picked?:Target,filter?:string){
+  const signal=controller!.signal
+  if(!orbit.value)beginCommand(text)
+  const result=dock.value
+  result.question=text
+  result.stage='Открываю карту'
+  const view=await openAtlas(signal)
+  signal.throwIfAborted()
+  result.stage='Проверяю каталог'
+  try{
+    result.answer=await view.observe(city,signal,picked,filter)
+  }catch{
+    signal.throwIfAborted()
+    result.answer='Не удалось получить данные для расчёта. Проверьте сеть и повторите запрос.'
+  }
+  signal.throwIfAborted()
+  if(view.observation)result.steps.push('Город выбран','Горизонт рассчитан')
+  if(result.answer)await speak(result.answer)
+}
+function chooseCity(city:Target){
+  if(opening.value)return
+  if(busy.value)stop()
+  beginCommand(city.name)
+  void run(()=>observationCommand(city.name,'',city))
+}
 async function ask(text:string, aloud:boolean) {
   const result=dock.value
   if(orbit.value){
     result.question=text
     result.stage='Думаю'
+  }
+  const intent=routeIntent(text,atlas.value?.awaitingCity)
+  if(intent.kind==='observe')return observationCommand(text,intent.city,undefined,intent.filter)
+  if(intent.kind==='family'||intent.kind==='city'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    if(intent.kind==='city'){
+      const answer=await view.showCity(intent.city,signal)
+      signal.throwIfAborted()
+      dock.value.answer=answer
+    }else{
+      view.showGroup(intent.filter)
+      dock.value.answer=search.value?'Открываю каталог спутников.':'Включите сеть для загрузки каталога.'
+    }
+    if(aloud)await speak(dock.value.answer)
+    return
+  }
+  if(intent.kind==='cancel'||intent.kind==='restricted'){
+    const answer=intent.kind==='cancel'?'Наблюдение закрыто.':'Для наблюдений доступны только гражданские миссии. Оперативные сведения о разведывательных спутниках не вывожу.'
+    if(intent.kind==='cancel')atlas.value?.closeSky()
+    if(orbit.value)result.answer=answer
+    else{
+      draft.value=''
+      messages.value.push({role:'user',text},{role:'assistant',text:answer})
+    }
+    if(aloud)await speak(answer)
+    return
   }
   const command=text.toLowerCase().replace(/ё/g,'е').replace(/[^а-я0-9 ]/g,' ').replace(/\s+/g,' ').trim()
   const subject=command.replace(/^(марк|эфирион) /,'').replace(/^(расскажи|покажи|открой|озвучь) (мне )?/,'')
@@ -290,14 +363,14 @@ async function ask(text:string, aloud:boolean) {
     await speak('',summary(data))
     return
   }
-  const destination=spaceCommand(text)
-  if(destination || orbitCommand(text)) {
+  if(intent.kind==='camera'){
+    const destination=intent.destination
     if(!orbit.value){
       draft.value=''
       navigate(destination||'orbit')
       return
     }
-    const id=destination?(destination.split('/')[1]||'system'):'earth_daymap'
+    const id=destination==='orbit'?'earth_daymap':destination.split('/')[1]||'system'
     const name=bodies.find(b=>b.id===id)?.name ||
       ({galaxy:'Млечный Путь',universe:'Вселенная'} as Record<string,string>)[id] || 'Солнечная система'
     result.steps.push('Объект найден')
@@ -319,7 +392,7 @@ async function ask(text:string, aloud:boolean) {
   chat.messages.push({role:'user',text})
   if(!orbit.value)draft.value=''
   const start=performance.now()
-  const response=await request('chat',{text,history,search:search.value},'Модель')
+  const response=await request('chat',{text,history,search:search.value&&intent.kind==='reference'},'Модель')
   if(response.headers.get('Content-Type')?.includes('ndjson')) {
     if(orbit.value)dock.value.stage='Поиск'
     let first:Promise<Blob>|undefined
@@ -375,7 +448,8 @@ async function mic() {
       signal.throwIfAborted()
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
-      if(aloud || (!draft.value.trim() && (spaceCommand(text) || orbitCommand(text) || (projection && search.value)))) await ask(text,true)
+      const intent=routeIntent(text,atlas.value?.awaitingCity)
+      if(aloud || (!draft.value.trim() && (['observe','camera','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -448,7 +522,7 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject">
+      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject" @observe="chooseCity">
         <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
           :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
       </Orbit>

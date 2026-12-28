@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 from urllib.parse import urlencode
 from math import isfinite
 
@@ -17,7 +18,8 @@ def object_handler():
 
 
 async def public_json(url, headers):
-    async with ClientSession(timeout=ClientTimeout(total=12, connect=5)) as session:
+    large = url == "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json"
+    async with ClientSession(timeout=ClientTimeout(total=60 if large else 12, connect=5)) as session:
         for attempt in range(3):
             try:
                 async with session.get(url, headers=headers, allow_redirects=False) as response:
@@ -28,9 +30,9 @@ async def public_json(url, headers):
                     data = bytearray()
                     async for chunk in response.content.iter_chunked(65536):
                         data.extend(chunk)
-                        if len(data) > 4_000_000:
+                        if len(data) > (16_000_000 if large else 4_000_000):
                             raise ValueError()
-                    return json.loads(data)
+                    return await asyncio.to_thread(json.loads, data) if large else json.loads(data)
             except (ClientConnectionError, asyncio.TimeoutError):
                 if attempt == 2:
                     raise
@@ -148,6 +150,8 @@ def orbit_handler():
                    "natl_fcst_wx_chart/MapServer/2/query?where=1%3D1&outFields=feat,popupconte,idp_filedate"
                    "&outSR=4326&f=geojson", 3600),
     }
+    feeds["starlink"] = ("https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json", 7200)
+    feeds["rassvet"] = ("https://celestrak.org/NORAD/elements/gp.php?NAME=RASSVET&FORMAT=json", 7200)
     for group in ("weather", "science", "resource", "galileo"):
         feeds["sat_"+group] = ("https://celestrak.org/NORAD/elements/gp.php?GROUP="+group+"&FORMAT=json", 7200)
     cache = {}
@@ -184,13 +188,16 @@ def orbit_handler():
             if name in cache:
                 source, expires, result = cache[name]
                 if url == source and now < expires:
-                    return web.json_response(result)
+                    return web.Response(body=result, content_type="application/json")
             if retry.get(name, 0) > now:
                 raise web.HTTPTooManyRequests()
             retry[name] = now + {"cities": .4, "weather": 3, "air": 3, "ships": 15, "fronts": 10, "aircraft": 1}.get(name, 60)
             headers = {"Digitraffic-User": "ETHERION/0.1", "Accept": "application/geo+json"} if name == "ships" else {}
             try:
-                rows = await public_json(url, headers)
+                if name in {"starlink", "rassvet"}:
+                    rows, ttl = await constellation(name, url, ttl)
+                else:
+                    rows = await public_json(url, headers)
                 if name == "worldair":
                     rows = [{"hex": s[0], "flight": s[1], "country": s[2], "observed": s[3]*1000,
                              "lon": s[5], "lat": s[6], "meters": s[13] if s[13] is not None else s[7],
@@ -229,7 +236,35 @@ def orbit_handler():
             except (ClientError, asyncio.TimeoutError, ValueError, TypeError, KeyError):
                 raise web.HTTPBadGateway()
             result = {"time": int(time.time() * 1000), "rows": rows}
-            cache[name] = (url, time.monotonic() + ttl, result)
-            return web.json_response(result)
+            body = await asyncio.to_thread(lambda: json.dumps(result, ensure_ascii=False).encode())
+            cache[name] = (url, time.monotonic() + ttl, body)
+            return web.Response(body=body, content_type="application/json")
 
     return get
+
+
+async def constellation(name, url, ttl):
+    # Keep CelesTrak's refresh interval across restarts. Only named payloads qualify.
+    path = Path(__file__).resolve().parents[3] / ".cache" / "orbit-data" / (name + ".json")
+    pattern = re.compile(r"STARLINK-\d+(?: \[DTC\])?" if name == "starlink" else r"RASSVET-\d+ \d+")
+    age = time.time() - path.stat().st_mtime if path.exists() else ttl
+    cached = 0 <= age < ttl
+    try:
+        rows = await asyncio.to_thread(lambda: json.loads(path.read_bytes())) if cached else None
+    except (OSError, ValueError):
+        rows = None
+    if not rows:
+        cached = False
+        rows = await public_json(url, {})
+    if not isinstance(rows, list):
+        raise ValueError()
+    rows = [r for r in rows if isinstance(r, dict) and pattern.fullmatch(str(r.get("OBJECT_NAME")))]
+    if not rows:
+        raise ValueError()
+    if not cached:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            await asyncio.to_thread(lambda: path.write_text(json.dumps(rows), encoding="utf8"))
+        except OSError:
+            pass
+    return rows, ttl - age if cached else ttl

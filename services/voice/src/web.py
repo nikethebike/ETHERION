@@ -17,6 +17,7 @@ from .asr import NoSpeech, RussianRecognizer
 from .dialogue import Dialogue
 from .listener import command
 from .orbit import marine_stream, orbit_handler, object_handler
+from .orbit_places import places
 from .orbit_weather import weather_handler
 from .research import Results, collect, local_show, topic
 from .tts_synthesizer import DEFAULT_PROFILE_ID
@@ -167,6 +168,7 @@ def create_app():
     app.router.add_get("/api/orbit/marine", marine_stream)
     app.router.add_get("/api/orbit/weather/{kind}", weather_handler())
     app.router.add_get("/api/orbit/registry/{provider}", object_handler())
+    app.router.add_get("/api/orbit/places", places)
     app.router.add_get("/api/orbit/{layer}", orbit_handler())
     app.router.add_post("/api/chat", chat)
     app.router.add_post("/api/asr", transcribe)

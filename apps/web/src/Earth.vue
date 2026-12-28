@@ -4,6 +4,7 @@ import type {Viewer,ImageryLayer,Entity} from 'cesium'
 import {locate,type Target,type Point,type Fixed} from './orbit'
 import {stationController} from './station'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
+import type {StarFrame} from './useStarlink'
 import {trafficMarkers} from './traffic'
 let vehicles:ReturnType<typeof trafficMarkers>|undefined
 import Space from './Space.vue'
@@ -14,11 +15,13 @@ import {shallowRef} from 'vue'
 import {atlasLayers,type Weather,type Front} from './atlasLayers'
 
 const props=defineProps<{
+  constellation?:StarFrame
   frame:WeatherFrame
   weather:Weather[], fronts:Front[], googleKey:string, lights:boolean, epoch:number,rate:number
   paused:boolean, online:boolean, clouds:boolean, targets:Target[], selected:string, trail:{fixed:Fixed}[], colors:Record<string,string>, following:boolean
 }>()
 const emit=defineEmits<{
+  star:[id:string]
   weatherState:[key:keyof LayerState,value:string]
   google:[message:string]
   select:[target:Target], view:[point:Point,zoom:number], fallback:[], manual:[], destination:[name:string], far:[value:boolean], ready:[]
@@ -193,7 +196,7 @@ function go(id:string,finish?:Arrival) {
   }
   travel=requestAnimationFrame(step)
 }
-function move(point:Point,height:number,duration:number,tilt=false,finish?:Arrival) {
+function move(point:Point,height:number,duration:number,tilt=false,finish?:Arrival,heading=0) {
   if(!viewer) return
   station?.stop()
   if(arrival) {
@@ -211,7 +214,7 @@ function move(point:Point,height:number,duration:number,tilt=false,finish?:Arriv
     destination=Cesium.Matrix4.multiplyByPoint(transform,new Cesium.Cartesian3(0,-3200,2600),new Cesium.Cartesian3())
     pitch=-Math.atan2(2600,3200)
   }
-  const orientation={heading:0,pitch,roll:0}
+  const orientation={heading,pitch,roll:0}
   viewer.camera.cancelFlight()
   if(!duration || reduced.matches) {
     viewer.camera.setView({destination,orientation})
@@ -257,7 +260,8 @@ function belt() {
   const latitude=Cesium.Math.clamp(40/aspect,14,32)
   move([29,latitude],Math.min(146000000,Math.max(106000000,aspect*55000000)),1.6)
 }
-defineExpose({cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,fly:(p:Point,h:number)=>move(p,h,1.6)})
+defineExpose({cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,
+  fly:(p:Point,h:number,bearing=0)=>move(p,h,1.6,false,undefined,Cesium.Math.toRadians(bearing))})
 
 // Avoid waiting for elevation tiles while looking down from orbit.
 function syncTerrain() {
@@ -330,6 +334,32 @@ function updateWake(t:Target) {
     width:3,material:Cesium.Color.AQUA.withAlpha(.85)
   }})
 }
+let swarm:import('cesium').PointPrimitiveCollection|undefined
+function syncSwarm(){
+  if(!viewer)return
+  const frame=props.constellation
+  if(!frame){
+    if(swarm)viewer.scene.primitives.remove(swarm)
+    swarm=undefined
+  }else{
+    if(!swarm)swarm=viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection())
+    const points=swarm!
+    if(points.length!==frame.items.length)points.removeAll()
+    const color=Cesium.Color.fromCssColorString('#8cc7f9')
+    const p=new Cesium.Cartesian3()
+    for(let i=0;i<frame.items.length;i++){
+      const id=frame.items[i].id
+      const dot=i<points.length?points.get(i):points.add({id,color,pixelSize:3})
+      dot.id=id
+      Cesium.Cartesian3.fromElements(frame.points[i*3],frame.points[i*3+1],frame.points[i*3+2],p)
+      dot.show=!!(p.x||p.y||p.z)
+      dot.position=p
+    }
+    points.show=!distant.value
+  }
+  viewer.scene.requestRender()
+}
+watch(()=>props.constellation,syncSwarm)
 function updateMarkers() {
   if(!viewer) return
   vehicles?.sync(props.targets,props.selected)
@@ -361,9 +391,11 @@ function updateMarkers() {
       }
       continue
     }
-    const color=Cesium.Color.fromCssColorString(props.colors[t.layer])
+    const starlink=t.id.startsWith('l')&&t.layer==='space'
+    const color=Cesium.Color.fromCssColorString(starlink?'#8cc7f9':props.colors[t.layer])
     const visibility=new Cesium.DistanceDisplayCondition(
-      active && t.sat && props.following ? 3000000 : 0,t.layer==='geo'?Infinity:59000000)
+      active && t.sat && props.following ? 3000000 : 0,
+      t.layer==='geo'||t.altitude!=null?Infinity:59000000)
     const entity=viewer.entities.add({
       id:t.id,position:active&&t.sat?new Cesium.CallbackPositionProperty(()=>{
         const fixed=locate(t.sat!,sceneTime())?.fixed
@@ -372,7 +404,7 @@ function updateMarkers() {
       orientation:rotation,
       model:vehicle?{uri:'/assets/space/'+t.model+'.glb',minimumPixelSize:92,maximumScale:45,
         lightColor:new Cesium.Color(3,3,3),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,80000)}:undefined,
-      point:{pixelSize:active?15:t.layer==='city'||t.layer==='geo'?5:9,color,
+      point:{pixelSize:active?15:starlink?4:t.layer==='city'||t.layer==='geo'?5:9,color,
         heightReference:t.layer==='city'?Cesium.HeightReference.CLAMP_TO_GROUND:Cesium.HeightReference.NONE,
         outlineWidth:active?3:1,outlineColor:active?Cesium.Color.WHITE:Cesium.Color.BLACK,
         disableDepthTestDistance:t.sat?0:100000,
@@ -480,6 +512,7 @@ function setup() {
         distant.value=far
         v.entities.show=!far
         if(vehicles)vehicles.collection.show=!far
+        if(swarm)swarm.show=!far
         emit('far',far)
       }
       const earth=r<24 && (!arrival || arrival==='system' || !!travel)
@@ -509,6 +542,7 @@ function setup() {
         const picked=stars.value?.pickAt(e.position.x,e.position.y)
         if(picked) return go(picked)
       }
+      if(swarm&&typeof id==='string'&&/^l\d+$/.test(id))return emit('star',id)
       const t=props.targets.find(item=>item.id===id)
       if(t) emit('select',t)
     },Cesium.ScreenSpaceEventType.LEFT_CLICK)
@@ -517,6 +551,7 @@ function setup() {
       tilingScheme:new Cesium.GeographicTilingScheme(),maximumLevel:2
     }))
     layers()
+    syncSwarm()
     updateMarkers()
     orbitLine()
     emit('ready')

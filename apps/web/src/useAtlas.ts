@@ -1,6 +1,7 @@
 import {ref,shallowRef,watch,onUnmounted,type Ref} from 'vue'
 import {findPlaces,rows,type Weather,type Front} from './atlasLayers'
 import {vessel,type Target,type Point} from './orbit'
+import {familyFilter} from './satelliteFamilies'
 
 export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>) {
   const googleKey=ref(''),googleStatus=ref(''),keyInput=ref('')
@@ -23,17 +24,27 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
     places.value=[]
     placeStatus.value=''
   }
-  watch([query,googleKey],clearSearch)
-  async function search(){
-    if(!online.value||googleKey.value||query.value.trim().length<2)return
+  let typing=0
+  watch(query,q=>{
+    clearTimeout(typing)
+    clearSearch()
+    if(q.trim().length>=2&&!familyFilter(q))typing=window.setTimeout(()=>search(true),200)
+  })
+  onUnmounted(()=>clearTimeout(typing))
+  async function search(localOnly=false){
+    clearTimeout(typing)
+    if(query.value.trim().length<2)return
     clearSearch()
     placeStatus.value='Поиск…'
     const signal=begin('cities')
     try {
-      const result=await findPlaces(query.value.trim(),signal)
+      const local=await findPlaces(query.value.trim(),signal,'local')
+      const remote=!localOnly&&online.value&&!googleKey.value
+        ?await findPlaces(query.value.trim(),signal,'online').catch(()=>[]):[]
+      const result=[...local,...remote.filter(r=>!local.some(l=>l.id===r.id))]
       if(signal.aborted)return
       places.value=result
-      placeStatus.value=result.length?'Open-Meteo · GeoNames':'Населённые пункты не найдены'
+      placeStatus.value=result.length?'GeoNames · '+result.length:localOnly?'':'Населённые пункты не найдены'
     } catch {if(!signal.aborted)placeStatus.value='Поиск недоступен. Повторите позже.'}
   }
   const area=()=>{

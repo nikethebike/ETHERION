@@ -35,6 +35,7 @@ target/
 !.env.example
 
 # Logs and temporary files
+/.cache/orbit-data/
 logs/*
 !logs/.gitkeep
 *.log

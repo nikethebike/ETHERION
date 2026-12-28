@@ -3,7 +3,8 @@ import { degreesLat, degreesLong, eciToGeodetic, eciToEcf, gstime, json2satrec, 
 export type Point = [number, number]
 export type Fixed = [number,number,number]
 export type Layer = 'space'|'geo'|'air'|'seismic'|'city'|'ships'
-export const categories={sat_weather:'Метеоспутники',sat_science:'Наука',sat_resource:'Наблюдение Земли',sat_galileo:'Навигация Galileo'}
+import {broadcast} from './satelliteFamilies'
+export const categories={rassvet:'Рассвет · Бюро 1440',sat_weather:'Метеоспутники',sat_science:'Наука',sat_resource:'Наблюдение Земли',sat_galileo:'Навигация Galileo'}
 export type Feed=Exclude<Layer,'city'>|keyof typeof categories|'worldair'
 export type Fields=Record<string,string|undefined>
 export type Source={name:string,url:string}
@@ -23,6 +24,7 @@ export interface Target {
   fixed?:Fixed
   heading?:number
   elevation?:number
+  altitude?:number
   observed?:number
   flight?:string
   model?:string
@@ -86,11 +88,13 @@ export async function fetchLayer(feed:Feed, [lon,lat]:Point, signal:AbortSignal)
     if(layer==='space'||layer==='geo') {
       try {
         if(group&&/^(DMSP|USA |COSMOS|YAOGAN|NROL|OFEQ|SAR-LUPE)/i.test(row.OBJECT_NAME))continue
+        const tv=broadcast(Number(row.NORAD_CAT_ID))
         const sat=json2satrec(row)
         const loc=locate(sat,Date.now())
-        if(loc) items.push({...loc,layer,sat,family:group?categories[group]:undefined,id:(group?({sat_weather:'w',sat_resource:'r',sat_science:'n',sat_galileo:'e'})[group]:layer==='geo'?'g':'s')+row.NORAD_CAT_ID,
+        if(loc) items.push({...loc,layer,sat,family:group?categories[group]:tv,search:tv,id:(group?({rassvet:'b',sat_weather:'w',sat_resource:'r',sat_science:'n',sat_galileo:'e'})[group]:layer==='geo'?'g':'s')+row.NORAD_CAT_ID,
           identity:{NORAD:String(row.NORAD_CAT_ID),COSPAR:row.OBJECT_ID},
-          metadata:{'Категория':group?categories[group]:layer==='geo'?'Геосинхронные':'Орбитальные станции',
+          metadata:{...(tv?{'Семейство ТВ':tv.split(' ')[0]}:{}),...(row.NORAD_CAT_ID==32299?{'Прежнее название':'Sirius 4'}:{}),
+            'Категория':group?categories[group]:layer==='geo'?'Геосинхронные':'Орбитальные станции',
             'Орбита':layer==='geo'?'Геосинхронная':row.ECCENTRICITY>.25?'Высокоэллиптическая':
               row.MEAN_MOTION>11.25?'Низкая околоземная':row.MEAN_MOTION>1.01?'Средняя околоземная':'Высокая околоземная',
             'Наклонение':row.INCLINATION+'°','Период':(1440/row.MEAN_MOTION).toFixed(1)+' мин'},

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onUnmounted, reactive, ref, shallowReactive, watch} from 'vue'
+import {computed, nextTick, onUnmounted, reactive, ref, shallowRef, shallowReactive, watch} from 'vue'
 import {geoDistance, geoGraticule10, geoOrthographic, geoPath} from 'd3-geo'
 import {feature} from 'topojson-client'
 import type {Topology} from 'topojson-specification'
@@ -8,9 +8,11 @@ import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin
 import OrbitObjectCard from './OrbitObjectCard.vue'
 import {useOrbitRegistry,objectBrief} from './orbitRegistry'
 import type {Brief} from './research'
-const emit=defineEmits<{present:[brief:Brief,project:boolean]}>()
+const emit=defineEmits<{observe:[city:Target],present:[brief:Brief,project:boolean]}>()
 defineProps<{phase:string,speechError:string}>()
 import {trafficHistory} from './traffic'
+import SkyChart from './SkyChart.vue'
+import {aboveHorizon,civilCatalogue,describeSky,resolveCity,type Observation} from './orbitObserver'
 import {useTimeline} from './useTimeline'
 import Earth from './Earth.vue'
 import LaunchCalendar from './LaunchCalendar.vue'
@@ -33,6 +35,7 @@ const paused=ref(matchMedia('(prefers-reduced-motion: reduce)').matches)
 const place=ref('')
 const label=computed(()=>[...destinations,...bodies].find(b=>b.id===place.value)?.name)
 function go(id:string,finish?:(ok:boolean)=>void) {
+  closeSky()
   following.value=false
   selected.value=''
   earth.value?.go(id,finish)
@@ -76,6 +79,7 @@ const feeds={
   sat_science:{title:categories.sat_science,source:'CelesTrak · Science',interval:7200},
   sat_resource:{title:categories.sat_resource,source:'CelesTrak · Resource',interval:7200},
   sat_galileo:{title:categories.sat_galileo,source:'CelesTrak · Galileo',interval:7200},
+  rassvet:{title:categories.rassvet,source:'CelesTrak · RASSVET',interval:7200},
   space:{title:'Станции',source:'CelesTrak · SGP4',interval:7200},
   geo:{title:'Спутники GEO',source:'CelesTrak · GEO',interval:7200},
   seismic:{title:'Землетрясения',source:'USGS · M2.5+ / 24 ч',interval:300},
@@ -83,10 +87,10 @@ const feeds={
   ships:{title:'Суда AIS',source:'Fintraffic · Финляндия',interval:30}
 }
 type Feed=keyof typeof feeds
-const keys:Feed[]=['space','geo','seismic','air','worldair','ships','sat_weather','sat_science','sat_resource','sat_galileo']
+const keys:Feed[]=['space','rassvet','geo','seismic','air','worldair','ships','sat_weather','sat_science','sat_resource','sat_galileo']
 const feedIcon=(key:Feed)=>key==='worldair'?'air':key in categories?'space':key as Layer
 const colors:Record<Layer,string>={space:'#fff300',geo:'#80efc8',air:'#68eaff',seismic:'#ff8056',city:'#dde7ee',ships:'#53aeff'}
-const enabled=reactive<Record<Feed,boolean>>({worldair:false,sat_weather:false,sat_science:false,sat_resource:false,sat_galileo:false,air:false,space:true,geo:true,seismic:true,ships:false})
+const enabled=reactive<Record<Feed,boolean>>({rassvet:false,worldair:false,sat_weather:false,sat_science:false,sat_resource:false,sat_galileo:false,air:false,space:true,geo:true,seismic:true,ships:false})
 const data=shallowReactive<Partial<Record<Feed,Awaited<ReturnType<typeof fetchLayer>>>>>({})
 const status=reactive<Partial<Record<Feed,string>>>({})
 const pending=new Map<Feed,AbortController>()
@@ -120,21 +124,30 @@ function weatherHere(){
 }
 const coords=([lon,lat]:Point)=>lat.toFixed(2)+'° / '+lon.toFixed(2)+'°'
 const clock=(time:number)=>new Date(time).toISOString().slice(11,19)
+const layerRequests=new Map<Feed,ReturnType<typeof fetchLayer>>()
 async function update(key:Feed) {
   if(!online.value || !enabled[key] || pending.has(key)) return
   const job=new AbortController()
   pending.set(key,job)
   status[key]='Приём…'
   try {
-    const result=await fetchLayer(key,region.value,job.signal)
+    const request=fetchLayer(key,region.value,job.signal)
+    layerRequests.set(key,request)
+    const result=await request
     if(job.signal.aborted) return
     data[key]=result
     status[key]=''
   } catch {
     if(!job.signal.aborted) status[key]='Нет связи'
-  } finally { if(pending.get(key)===job) pending.delete(key) }
+  } finally {
+    if(pending.get(key)===job){
+      pending.delete(key)
+      layerRequests.delete(key)
+    }
+  }
 }
 function reset(key:Feed) {
+  layerRequests.delete(key)
   pending.get(key)?.abort()
   pending.delete(key)
   delete data[key]
@@ -154,7 +167,7 @@ for(const key of keys) {
   timers.push(window.setInterval(()=>{if(!document.hidden) update(key)},feeds[key].interval*1000))
 }
 const stations=computed(()=> {
-  const sources:Feed[]=['space','sat_weather','sat_science','sat_resource','sat_galileo']
+  const sources:Feed[]=['space','rassvet','sat_weather','sat_science','sat_resource','sat_galileo']
   const seen=new Set((data.geo?.items||[]).map(t=>t.id.slice(1)))
   return sources.flatMap(k=>data[k]?.items||[]).flatMap(item=>{
     if(seen.has(item.id.slice(1)))return []
@@ -203,24 +216,192 @@ function showPad(target:Target){
   focus(target)
 }
 watch(online,on=>{if(!on)pad.value=undefined})
-const targets=computed(()=>[...(pad.value?[pad.value]:[]),...places.value,...stations.value,...flights.value,...ships.value,...quakes.value,...cities,...geo.value])
+const observing=ref(false)
+const awaitingCity=ref(false)
+const choices=ref<Target[]>([])
+const observation=shallowRef<Observation>()
+import {useStarlink} from './useStarlink'
+import {broadcast,normalizeName,familyMatches,familyFilter} from './satelliteFamilies'
+const star=useStarlink(now,online)
+const {frame:starFrame,enabled:showStar,status:starStatus}=star
+const tvOnly=ref(false)
+const requestedFamily=ref('')
+const starSelection=computed(()=>{
+  if(!selected.value.startsWith('l')||observing.value||!showStar.value)return
+  return star.target(selected.value)
+})
+function pickStar(id:string){
+  const t=star.target(id)
+  if(t)focus(t)
+}
+watch(now,()=>star.tick(showStar.value||!!observation.value&&(!requestedFamily.value||requestedFamily.value.startsWith('starlink'))))
+watch(tvOnly,on=>{if(on)enabled.geo=true})
+watch(query,q=>{
+  const filter=familyFilter(q)
+  if(!online.value||!filter)return
+  if(filter.startsWith('starlink'))showStar.value=true
+  else if(filter.startsWith('rassvet'))enabled.rassvet=true
+  else enabled.geo=true
+})
+function showGroup(name:string){
+  closeSky()
+  selected.value=''
+  following.value=false
+  collapsed.value=false
+  catalog.value=true
+  tvOnly.value=name==='tv'
+  showStar.value=name.startsWith('starlink')
+  query.value=name
+  const view=()=>name.startsWith('starlink')||name.startsWith('rassvet')?earth.value?.home():earth.value?.belt()
+  if(ready.value)view()
+  else if(!fallback.value)pendingView=view
+}
+async function showCity(name:string,signal:AbortSignal){
+  closeSky()
+  following.value=false
+  selected.value=''
+  collapsed.value=false
+  query.value=name
+  catalog.value=true
+  await nextTick()
+  await search(true)
+  signal.throwIfAborted()
+  if(query.value!==name)return 'Поиск города прерван.'
+  if(!places.value.length&&online.value)await search()
+  signal.throwIfAborted()
+  if(!places.value.length)return 'Город не найден. Уточните название в строке поиска.'
+  if(places.value.length>1)return 'Нашёл несколько совпадений. Выберите город в списке.'
+  focus(places.value[0])
+  return 'Перехожу к городу. '+places.value[0].name.split(' · ')[0]+'.'
+}
+const familyStars=computed(()=>{
+  const filter=requestedFamily.value
+  if(!observation.value||(filter&&!filter.startsWith('starlink')))return []
+  return star.nearby(observation.value.city).filter(t=>familyMatches(t.name,Number(t.identity?.NORAD),filter))
+})
+const skyCount=computed(()=>{
+  const f=requestedFamily.value
+  const total=f&& !f.startsWith('starlink')?0:starFrame.value?.items.filter(t=>!f||familyMatches(t.name,0,f)).length??0
+  return total+(observation.value?.items.length??0)
+})
+let lastCity:Target|undefined
+let waitingView:(()=>void)|undefined
+function closeSky(){
+  if(!observing.value)return
+  selected.value=''
+  following.value=false
+  catalog.value=false
+  observing.value=awaitingCity.value=false
+  observation.value=undefined
+  requestedFamily.value=''
+  choices.value=[]
+  if(pendingView===waitingView)pendingView=undefined
+}
+const sky=computed(()=>observation.value?
+  aboveHorizon(observation.value.city,[...observation.value.items,...familyStars.value],now.value):[])
+function skyView(wide:boolean){
+  const city=observation.value?.city
+  if(!city)return
+  selected.value=''
+  following.value=false
+  center.value=city.point
+  zoom.value=1
+  // Place the distant group above the city, clear of the command dock.
+  const farthest=wide?[...sky.value].sort((a,b)=>Math.hypot(...b.fixed)-Math.hypot(...a.fixed))[0]:undefined
+  const reach=farthest?Math.hypot(...farthest.fixed):0
+  const height=Math.min(135000000,Math.max(15000000,reach*2.85))
+  const show=()=>earth.value?.fly(city.point,height,farthest?.bearing)
+  if(ready.value)show()
+  else if(!fallback.value)pendingView=waitingView=show
+}
+async function observe(input:string,signal:AbortSignal,picked?:Target,filter=awaitingCity.value?requestedFamily.value:''){
+  const selectedCity=current.value?.layer==='city'?current.value:undefined
+  closeSky()
+  selected.value=''
+  following.value=false
+  collapsed.value=false
+  query.value=''
+  catalog.value=true
+  observing.value=true
+  requestedFamily.value=filter
+  pageSize.value=100
+  scroll.value?.scrollTo(0,0)
+  if(!online.value)return 'Для расчёта нужен каталог CelesTrak. Включите сеть в Орбите и повторите вопрос.'
+  const job=AbortSignal.any([signal,AbortSignal.timeout(70000)])
+  let city=picked??(input?undefined:selectedCity??lastCity)
+  if(!city){
+    awaitingCity.value=true
+    if(!input)return 'Для какого города рассчитать положение спутников? Назовите город или выберите его в списке.'
+    const found=await resolveCity(input,job)
+    job.throwIfAborted()
+    if(!observing.value||!online.value)return ''
+    if(found.length!==1){
+      choices.value=found
+      return found.length?'Есть несколько совпадений. Выберите город в списке.':'Город не найден. Назовите его в именительном падеже.'
+    }
+    city=found[0]
+  }
+  awaitingCity.value=false
+  lastCity=city
+  const site=city
+  goLive()
+  const wantStars=!filter||filter.startsWith('starlink')
+  const starsReady=wantStars?star.load():Promise.resolve(false)
+  const groups:Feed[]=!filter?['space','sat_weather','sat_science','geo','rassvet']:
+    wantStars?[]:filter.startsWith('rassvet')?['rassvet']:['geo']
+  const results=await Promise.allSettled(groups.map(key=>data[key]??layerRequests.get(key)??fetchLayer(key,site.point,job)))
+  const gotStars=await starsReady
+  job.throwIfAborted()
+  if(!observing.value||!online.value)return ''
+  const items=civilCatalogue(results.flatMap(r=>r.status==='fulfilled'?r.value.items:[]))
+    .filter(t=>familyMatches(t.name,Number(t.identity?.NORAD),filter))
+  if(!items.length&&(!gotStars||!star.frame.value?.items.some(t=>familyMatches(t.name,0,filter))))return 'Нет данных для расчёта. Повторите запрос после обновления каталога.'
+  const partial=(wantStars&&!gotStars)||results.some(r=>r.status==='rejected'||!r.value.items.length)
+  observation.value={city:site,items,partial,filter}
+  skyView(true)
+  return describeSky(site,sky.value,partial)
+}
+watch(online,on=>{if(!on)closeSky()})
+// Keep initial globe landmarks only when no nearby GeoNames result represents them.
+const cityMarkers=computed(()=>[
+  ...places.value,
+  ...cities.filter(c=>!places.value.some(p=>p.name.split(' · ')[0]===c.name&&geoDistance(c.point,p.point)<.003))
+])
+const targets=computed<Target[]>(()=>observing.value?
+  (observation.value?[observation.value.city,...sky.value]:[]):[
+    ...(pad.value?[pad.value]:[]),...stations.value,...flights.value,...ships.value,...quakes.value,
+    ...cityMarkers.value,...(tvOnly.value?geo.value.filter(t=>broadcast(Number(t.identity?.NORAD))):geo.value),
+    ...(starSelection.value?[starSelection.value]:[])
+  ])
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({sceneCommand,go,far,selectedBrief})
-const normalized=(value:string)=>value.toLowerCase().replace(/[\s-]+/g,'')
+defineExpose({showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+const normalized=normalizeName
+const starMatches=computed(()=>{
+  if(!showStar.value||!starFrame.value||observing.value)return []
+  const term=normalized(query.value)
+  return term?starFrame.value.items.filter(t=>t.id.slice(1)===term||t.name.toLowerCase().replace('-','').includes(term)):starFrame.value.items
+})
 const matches=computed(()=>{
   const term=normalized(query.value)
-  if(!term)return targets.value
+  if(!term)return starMatches.value.length?[...targets.value,...starMatches.value]:targets.value
+  const filter=familyFilter(query.value)
+  if(places.value.length&&filter)return places.value
   const exact:Target[]=[],names:Target[]=[],other:Target[]=[]
   for(const t of targets.value){
+    if(t.id.startsWith('l')&&t.layer==='space')continue
+    if(filter&&!places.value.length){
+      if(t.sat&&familyMatches(t.name,Number(t.identity?.NORAD),filter))exact.push(t)
+      continue
+    }
     const name=normalized(t.name)
     if(name===term||t.id.slice(1)===term)exact.push(t)
     else if(name.startsWith(term))names.push(t)
     else if(t.id.startsWith('city-')||name.includes(term)||normalized(t.family||'').includes(term)||
       t.search?.toLowerCase().includes(query.value.toLowerCase().trim()))other.push(t)
   }
-  return [...exact,...names,...other]
+  return [...exact,...starMatches.value,...names,...other]
 })
 function belt() {
   following.value=false
@@ -236,6 +417,8 @@ function chooseFirst() {
 }
 function focus(t:Target,useLocal=false) {
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
+  if(t.id.startsWith('l')&&!t.sat)return pickStar(t.id)
+  if(t.layer==='city')lastCity=t
   localModel.value=useLocal
   collapsed.value=false
   scroll.value?.scrollTo(0,0)
@@ -324,7 +507,7 @@ function move(e:PointerEvent) {
     <div class="stage">
     <div class="scene" :class="{night}">
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
-      <Earth v-if="!fallback" ref="earth" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
+      <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
         :google-key="googleKey" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
         :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
@@ -382,16 +565,20 @@ function move(e:PointerEvent) {
         </label>
         <button aria-label="Свернуть панель" @click="collapsed=true"><PanelRightClose/></button>
       </div>
-      <div class="find">
+      <div v-if="observing" class="sky-head">
+        <b>{{observation?.city.name||'Гражданские спутники'}}</b>
+        <button aria-label="Закрыть наблюдение" @click="closeSky();catalog=false"><X/></button>
+      </div>
+      <div v-else class="find">
         <Search/>
         <input v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
-        <button v-if="online&&!googleKey" :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
+        <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
-      <div class="switcher">
-        <button :aria-pressed="!catalog" @click="catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length:0}} / {{keys.length}}</span></button>
+      <div v-if="!observing" class="switcher">
+        <button :aria-pressed="!catalog" @click="catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar):0}} / {{keys.length+1}}</span></button>
         <button :aria-pressed="catalog" @click="catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
       </div>
-      <details class="virtual">
+      <details v-if="!observing" class="virtual">
         <summary>Часы UTC <b>{{utc.replace('T',' ')}}</b><span>{{live?'Сейчас':rate?rate+'×':'Пауза'}}</span></summary>
         <input aria-label="Дата и время UTC" type="datetime-local" step="1" :value="utc" @change="seek(Date.parse(($event.target as HTMLInputElement).value+'Z'))"/>
         <div class="rates">
@@ -414,7 +601,34 @@ function move(e:PointerEvent) {
         <div>{{current.description}}</div>
         <small>{{coords(current.point)}}</small>
       </div>
-      <div v-if="catalog" class="results">
+      <div v-if="observing" class="results observing">
+        <template v-if="awaitingCity">
+          <small>Назовите город или выберите из списка</small>
+          <button v-for="city in choices.length?choices:cities" :key="city.id" @click="emit('observe',city)">
+            <MapPin/>{{city.name}}
+          </button>
+        </template>
+        <template v-else-if="observation">
+          <small v-if="observation.filter">{{observation.filter==='tv'?'Спутники ТВ':observation.filter==='rassvet'?'Рассвет':observation.filter.toUpperCase()}}</small>
+          <small>Над горизонтом · {{sky.length}} из {{skyCount}} · {{clock(now)}} UTC</small>
+          <small v-if="!sky.length">Сейчас над горизонтом нет объектов из выбранных миссий.</small>
+          <small v-if="observation.partial">Доступна часть каталога</small>
+          <SkyChart :sky="sky" @select="focus"/>
+          <div v-if="!fallback" class="sky-actions">
+            <button @click="skyView(true)">Общий план</button>
+            <button @click="skyView(false)">К городу</button>
+          </div>
+          <small>CelesTrak · SGP4 · высота над горизонтом</small>
+          <small>Видимость глазом зависит от освещения, яркости и погоды.</small>
+          <button v-for="t in sky.slice(0,pageSize)" :key="t.id" :aria-pressed="selected===t.id" @click="focus(t)">
+            <Satellite/><span style="flex:1">{{t.name}}</span>{{t.altitude.toFixed(1)}}°
+          </button>
+          <button v-if="sky.length>pageSize" @click="pageSize+=100">Ещё · {{sky.length-pageSize}}</button>
+        </template>
+        <small v-else>Для расчёта нужны город и подключение к каталогу CelesTrak.</small>
+      </div>
+      <div v-else-if="catalog" class="results">
+        <small v-if="showStar&&starStatus">{{starStatus}}</small>
         <small v-if="placeStatus">{{placeStatus}}</small>
         <button v-for="b in worlds" :key="b.id" @click="go(b.id)"><OrbitIcon/> {{b.name}}</button>
         <button v-for="t in matches.slice(0,pageSize)" :key="t.id" :aria-pressed="selected===t.id" @click="focus(t)">
@@ -427,6 +641,14 @@ function move(e:PointerEvent) {
       <div v-show="!catalog">
         <div v-if="online" class="group">
           <h3>Отслеживание</h3>
+          <div class="layer-row" :class="{on:showStar}" style="--signal:#8cc7f9">
+            <label><Satellite/><span>Starlink · SpaceX <b v-if="starFrame">{{starFrame.items.length}}</b></span>
+              <small>{{starStatus||'CelesTrak · обновление 10 с'}}</small>
+              <input type="checkbox" v-model="showStar" aria-label="Starlink · SpaceX"/>
+            </label>
+            <button class="refresh" @click="showStar=true;star.load()" title="Загрузить Starlink"><RefreshCw/></button>
+          </div>
+          <label class="cloud"><Satellite/> Только ТВ в GEO<input type="checkbox" v-model="tvOnly"/></label>
           <small v-if="!live">На шкале · {{flights.length}} бортов, {{ships.length}} судов, {{quakes.length}} событий</small>
           <div v-for="key in keys" :key="key" class="layer-row" :class="{on:enabled[key]}" :style="{'--signal':colors[feedIcon(key)]}">
             <label>
@@ -444,7 +666,7 @@ function move(e:PointerEvent) {
           <button v-if="enabled.air" class="area" @click="scan">Искать вокруг центра · {{coords(region)}}</button>
           <small v-else class="notice-air">При включении авиации ADSB.lol получит центр карты.</small>
         </div>
-        <small v-else class="notice-air">Локальная карта · {{cities.length}} городов. Для сетевых слоёв включите поиск в интернете вверху панели.</small>
+        <small v-else class="notice-air">Локальный поиск GeoNames · 12 стран. Для сетевых слоёв включите поиск в интернете вверху панели.</small>
         <div v-if="!fallback" class="group">
           <h3>Земля</h3>
           <label class="cloud"><Cloud/> Облака <small>{{weatherFrame.observing?'Фон скрыт':'Статичные'}}</small>
@@ -506,6 +728,8 @@ function move(e:PointerEvent) {
 </template>
 
 <style scoped>
+.sky-head{display:flex;align-items:center;justify-content:space-between;padding:12px var(--gutter);font-size:14px;color:var(--accent)}
+
 .virtual{padding:10px var(--gutter);border-bottom:1px solid var(--line);font:11px var(--mono);max-height:40%;overflow:auto}
 .virtual summary{display:flex;cursor:pointer;align-items:center;justify-content:space-between}
 .virtual span{color:var(--accent)}
@@ -596,6 +820,9 @@ small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
 .results{padding:8px var(--gutter)}
 .results button{width:100%;gap:10px;text-align:left;padding:10px 0;border-bottom:1px solid #222}
 .results span{overflow-wrap:anywhere}
+.observing small{display:block;line-height:1.55;margin-bottom:6px}
+.sky-actions{display:flex;gap:8px;margin:12px 0}
+.sky-actions button{border:1px solid var(--line);justify-content:center;padding:6px}
 .readout{justify-content:space-between;gap:7px;border-top:1px solid var(--line);padding:11px var(--gutter);background:#121212}
 .readout span{margin-left:auto}
 .readout svg{color:var(--accent)}
