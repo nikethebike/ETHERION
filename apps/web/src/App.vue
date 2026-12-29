@@ -70,7 +70,7 @@ let timer:number
 let player:HTMLAudioElement|undefined
 const opening = ref(false)
 const radio=useRadioPlayer(search,computed(()=>busy.value||opening.value))
-const dockOpen=ref(true)
+const dockOpen=ref(false)
 const dock=ref({question:'',answer:'',steps:[] as string[],stage:''})
 let micAttempt=0
 function beginCommand(question=''){
@@ -336,6 +336,15 @@ async function ask(text:string, aloud:boolean) {
     result.stage='Думаю'
   }
   const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
+  if(intent.kind==='visual'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    dock.value.answer=view.setVisual(intent.preset)
+    if(aloud)await speak(dock.value.answer)
+    return
+  }
   if(intent.kind==='radio'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
@@ -518,7 +527,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-      if(aloud || (!draft.value.trim() && (['environment','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['environment','visual','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -593,8 +602,10 @@ async function attach() {
         </div>
       </header>
       <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-error="error" @archive-read="archiveRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
-        <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
-          :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
+        <template #default="{locationLabel,visualLabel}">
+        <CommandDock v-model:open="dockOpen" :location-label="locationLabel" :visual-label="visualLabel" :phase="phase" :opening="opening" :level="voiceLevel"
+          :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop" @location="atlas?.openLocation()" @visual="atlas?.openVisual()"/>
+        </template>
       </Orbit>
       <div v-else-if="voice" class="dashboard">
         <section class="metrics">

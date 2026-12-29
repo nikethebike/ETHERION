@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref,onMounted,onUnmounted} from 'vue'
-const props=defineProps<{level:()=>number}>()
-const bars=ref<number[]>(Array(76).fill(0))
+const props=defineProps<{level:()=>number,count?:number}>()
+const bars=ref<number[]>(Array(props.count??76).fill(0))
 let frame=0,last=0
 function sample(time:number){
   if(time-last>=40){
