@@ -336,6 +336,15 @@ async function ask(text:string, aloud:boolean) {
     result.stage='Думаю'
   }
   const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
+  if(intent.kind==='visual'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    dock.value.answer=view.setVisual(intent.preset)
+    if(aloud)await speak(dock.value.answer)
+    return
+  }
   if(intent.kind==='radio'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
@@ -517,7 +526,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-      if(aloud || (!draft.value.trim() && (['airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['visual','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }

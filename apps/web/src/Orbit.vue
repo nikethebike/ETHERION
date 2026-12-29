@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import {computed, nextTick, onUnmounted, reactive, ref, shallowRef, shallowReactive, watch} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, shallowReactive, watch} from 'vue'
 import {geoDistance, geoGraticule10, geoOrthographic, geoPath} from 'd3-geo'
 import {feature} from 'topojson-client'
 import type {Topology} from 'topojson-specification'
 import atlas from 'world-atlas/countries-110m.json'
 import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin,Orbit as OrbitIcon,PanelRightClose,PanelRightOpen,Plane,RefreshCw,Satellite,Search,Ship,Sun,X} from '@lucide/vue'
 import OrbitObjectCard from './OrbitObjectCard.vue'
+import OrbitVisualPanel from './OrbitVisualPanel.vue'
+import {visualKeys,visualPresets,type VisualPreset} from './orbitVisual'
 import OrbitCameraPanel from './OrbitCameraPanel.vue'
 import OrbitCameraGrid from './OrbitCameraGrid.vue'
 import {useOrbitCameras} from './useOrbitCameras'
@@ -19,6 +21,7 @@ const props=defineProps<{phase:string,speechError:string,radio:RadioPlayer}>()
 props.radio.fly=fly
 onUnmounted(()=>{if(props.radio.fly===fly)props.radio.fly=undefined})
 function radioPanel(){
+  visualOpen.value=false
   closeArchive()
   closeSky()
   cams.reset()
@@ -77,6 +80,28 @@ import {bodies} from './space'
 import {useAtlas} from './useAtlas'
 
 const collapsed=ref(false)
+const visualOpen=ref(true)
+const visualPreset=ref<VisualPreset>('normal')
+const visualScope=ref(false)
+const visualContrast=ref(100)
+const renderFilter=computed(()=>[visualPresets[visualPreset.value].filter,visualContrast.value!==100?'contrast('+visualContrast.value+'%)':''].filter(v=>v&&v!=='none').join(' ')||'none')
+function setVisual(preset:VisualPreset){
+  visualPreset.value=preset
+  if(preset==='normal'){visualScope.value=false;visualContrast.value=100}
+  collapsed.value=false
+  visualOpen.value=true
+  return 'Визуальный режим '+visualPresets[preset].name+' включён.'
+}
+function visualKey(event:KeyboardEvent){
+  if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.isComposing)return
+  if(event.target instanceof HTMLElement&&(event.target.isContentEditable||event.target.closest('input,textarea,select')))return
+  const preset=visualKeys[Number(event.key)-1]
+  if(!/^[1-6]$/.test(event.key)||!preset)return
+  event.preventDefault()
+  setVisual(preset)
+}
+onMounted(()=>window.addEventListener('keydown',visualKey))
+onUnmounted(()=>window.removeEventListener('keydown',visualKey))
 const catalog=ref(false)
 const scroll=ref<HTMLElement>()
 const icons={space:OrbitIcon,geo:Satellite,seismic:Activity,air:Plane,ships:Ship,city:MapPin}
@@ -157,6 +182,7 @@ const zoom=ref(1)
 const surface=reactive(useSurface(online,center,now,live))
 const airQuality=useAirQuality(online,live,center)
 function airCommand(mode:'world'|'local'|'off'){
+  visualOpen.value=false
   if(mode==='off'){
     airQuality.enabled=false
     return 'Слой качества воздуха выключен.'
@@ -172,6 +198,7 @@ function airCommand(mode:'world'|'local'|'off'){
   return mode==='local'?'Запрашиваю качество воздуха в центре карты.':'Открываю карту качества воздуха по городам мира.'
 }
 function surfaceCommand(layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean){
+  visualOpen.value=false
   if(!online.value)return 'Включите сеть в Орбите для загрузки данных.'
   if(fallback.value)return 'Для этого слоя нужна трёхмерная карта.'
   if(on){
@@ -214,6 +241,7 @@ watch(()=>cams.panel,visible=>{
   if(!visible&&cams.opened.length>1)cams.open([])
 })
 function enterCameras(){
+  visualOpen.value=false
   if(!online.value)return
   selected.value=''
   following.value=false
@@ -237,7 +265,6 @@ const selected=ref('')
 const query=ref('')
 watch(query,q=>{catalog.value=!!q.trim();scroll.value?.scrollTo(0,0)})
 const following=ref(false)
-const night=ref(false)
 const clouds=ref(true)
 const lights=ref(true)
 const {googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
@@ -377,6 +404,7 @@ watch(query,q=>{
   else enabled.geo=true
 })
 function showGroup(name:string){
+  visualOpen.value=false
   cams.reset()
   closeSky()
   selected.value=''
@@ -391,6 +419,7 @@ function showGroup(name:string){
   else if(!fallback.value)pendingView=view
 }
 async function showCity(name:string,signal:AbortSignal){
+  visualOpen.value=false
   cams.reset()
   closeSky()
   following.value=false
@@ -450,6 +479,7 @@ function skyView(wide:boolean){
   else if(!fallback.value)pendingView=waitingView=show
 }
 async function observe(input:string,signal:AbortSignal,picked?:Target,filter=awaitingCity.value?requestedFamily.value:''){
+  visualOpen.value=false
   cams.reset()
   const selectedCity=current.value?.layer==='city'?current.value:undefined
   closeSky()
@@ -512,7 +542,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({setVisual,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -552,6 +582,7 @@ function chooseFirst() {
   else {catalog.value=true;void search()}
 }
 function focus(t:Target,useLocal=false) {
+  visualOpen.value=false
   cams.open([])
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
   if(t.id.startsWith('l')&&!t.sat)return pickStar(t.id)
@@ -643,8 +674,17 @@ function move(e:PointerEvent) {
         <button v-if="current.sat||current.layer==='air'||current.layer==='ships'" @click="following?following=false:focus(current,localModel)">{{following?'Открепить камеру':'Следить'}}</button>
     </OrbitObjectCard>
     <div class="stage" :class="{multiview:cams.opened.length>1}">
-    <div class="scene" :class="{night}">
-      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
+    <div class="scene" :class="{crt:visualPreset==='crt',vignette:visualScope}" :style="{'--visual-filter':renderFilter}">
+      <svg class="visual-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+        <filter id="orbit-ironbow" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 .3 .75 1 1"/>
+            <feFuncG type="table" tableValues="0 .03 .13 .52 1"/>
+            <feFuncB type="table" tableValues=".05 .45 .35 .02 .75"/>
+          </feComponentTransfer>
+        </filter>
+      </defs></svg>
+      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC<br v-if="visualPreset!=='normal'||visualContrast!==100"/><span v-if="visualPreset!=='normal'||visualContrast!==100" class="style-status">{{visualPresets[visualPreset].name}} · цвета условные</span></div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
         :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
         :air-quality="!cams.projected&&cams.opened.length<2&&!observing?airQuality:undefined"
@@ -691,16 +731,16 @@ function move(e:PointerEvent) {
           <text v-if="selected===m.id || m.name.startsWith('МКС')" y="-15" text-anchor="middle" stroke="#07111a" stroke-width="3" paint-order="stroke" font-size="12">{{m.name.slice(0,25)}}</text>
         </g>
       </svg>
+      <div v-if="visualPreset==='crt'||visualScope" class="visual-overlay" aria-hidden="true"></div>
       <div class="controls">
         <button @click="scale(.67)" aria-label="Отдалить">−</button>
         <button @click="zoom=1; following=false;earth?.home()" title="Весь глобус">{{far?'Земля':zoom.toFixed(1)+'×'}}</button>
         <button @click="scale(1.5)" aria-label="Приблизить">+</button>
-        <button :aria-pressed="night" @click="night=!night">ПНВ</button>
       </div>
       <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
     </div>
     <OrbitCameraGrid v-if="cams.opened.length" :cams="cams" :now="now" :live="live"/>
-    <slot/>
+    <div class="voice-dock"><slot/></div>
     </div>
     <button v-if="collapsed" class="restore" aria-label="Открыть панель Орбиты" @click="collapsed=false"><PanelRightOpen/></button>
     <section v-show="!collapsed" class="panel" aria-label="Управление Орбитой">
@@ -712,6 +752,16 @@ function move(e:PointerEvent) {
         </label>
         <button aria-label="Свернуть панель" @click="collapsed=true"><PanelRightClose/></button>
       </div>
+      <div class="panel-tabs" aria-label="Раздел правой панели">
+        <button :aria-pressed="!visualOpen" @click="visualOpen=false">Данные</button>
+        <button :aria-pressed="visualOpen" @click="visualOpen=true">Visual</button>
+      </div>
+      <div v-show="visualOpen" class="scroll">
+        <OrbitVisualPanel v-model:preset="visualPreset" v-model:map-mode="mapMode" v-model:language="language"
+          v-model:clouds="clouds" v-model:lights="lights" v-model:scope="visualScope" v-model:contrast="visualContrast"
+          :online="online" :fallback="fallback" :cloud-disabled="!!weatherFrame.observing"/>
+      </div>
+      <div v-show="!visualOpen" class="data-panel">
       <div v-if="observing" class="sky-head">
         <b>{{observation?.city.name||'Гражданские спутники'}}</b>
         <button aria-label="Закрыть наблюдение" @click="closeSky();catalog=false"><X/></button>
@@ -906,6 +956,7 @@ function move(e:PointerEvent) {
         </div>
       </div>
       </div>
+      </div>
       <div class="readout"><Crosshair/>{{coords(center)}}<span>{{fallback?'2D':clock(now)+' UTC'}}</span></div>
     </section>
   </div>
@@ -925,16 +976,28 @@ function move(e:PointerEvent) {
 .scene{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;background:radial-gradient(circle,#16303d 0%,transparent 68%),radial-gradient(#9fb9ce44 .65px,transparent 1px) 0 0/37px 37px}
 .scene svg{position:absolute;width:min(100%,100cqh);aspect-ratio:1;touch-action:none;cursor:grab}
 .multiview .scene{position:absolute;inset:0;visibility:hidden}
-.multiview :deep(.command){position:static;transform:none;width:min(600px,100%);margin:0 auto;flex:none}
-.multiview :deep(.console){padding:6px 10px;gap:4px}
+.voice-dock{flex:none;padding:8px 12px 12px;display:flex;justify-content:center;background:#0d0d0d;border-top:1px solid var(--line);z-index:3;min-width:0}
+.voice-dock :deep(.command){position:static;transform:none;width:min(460px,100%);margin:0 auto;flex:none}
+.voice-dock :deep(.console){max-height:min(35cqh,280px);overflow:auto}
+.data-panel{display:flex;flex-direction:column;flex:1;min-height:0}
+.panel-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 var(--gutter) 8px;border-bottom:1px solid var(--line)}
+.panel-tabs button{font:700 12px var(--body);padding:8px;border:1px solid var(--line);background:#151515;color:#aaa}
+.panel-tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+
 .stage{position:relative;container-type:size;display:flex;flex-direction:column;min-height:0}
 .scene{container-type:size;flex:1}
 .scene svg:active{cursor:grabbing}
-.night svg,.night :deep(canvas){filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(1.35)}
+.scene>svg:not(.visual-defs),.scene :deep(.earth canvas),.scene :deep(canvas.sky){filter:var(--visual-filter)}
+.scene>.visual-defs{position:absolute;width:0;height:0;pointer-events:none}
+.visual-overlay{position:absolute;inset:0;pointer-events:none;z-index:0}
+.scene.crt .visual-overlay{background:repeating-linear-gradient(transparent 0 3px,#0004 3px 4px)}
+.scene.vignette .visual-overlay:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 35%,#000a 100%)}
+
 .stamp,.position,.controls{position:absolute;font:12px/1.7 var(--mono);letter-spacing:.08em;z-index:1;text-shadow:0 1px 4px #000}
 .stamp,.position{left:18px;pointer-events:none}
 .stamp{top:14px;color:var(--accent)}
-.position,.controls{bottom:36px}
+.style-status{font-size:10px;color:#ddd}
+.position,.controls{bottom:14px}
 .controls{right:14px;display:flex;gap:4px}
 .controls button{background:#12191fdf;border:1px solid #33434b;padding:6px 11px}
 button[aria-pressed=true],.card b,.card button{color:var(--accent)}
@@ -1034,7 +1097,9 @@ small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
 .readout{display:none}
 .position{top:14px;right:12px;left:auto;bottom:auto}
 .stamp,.position{font-size:10px}
-.controls{bottom:32px;right:6px}
+.controls{bottom:10px;right:6px}
+.voice-dock{padding:4px 8px}
+.voice-dock :deep(.console){max-height:34cqh;padding:6px 8px;gap:5px}
 }
 @media(max-height:560px) and (max-width:800px){
 .orbit:not(.collapsed){grid-template-columns:minmax(0,1fr) min(320px,50%);grid-template-rows:1fr}
