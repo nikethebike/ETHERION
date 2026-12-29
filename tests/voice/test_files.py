@@ -15,7 +15,9 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
+        # Windows runners may use an 8.3 alias (RUNNER~1) in TEMP.
+        # FileScope requires canonical paths for explicitly granted folders.
+        self.base = Path(temp.name).resolve(strict=True)
         self.root = self.base / "Desktop"
         self.root.mkdir()
         self.src = self.root / "Договор.txt"
