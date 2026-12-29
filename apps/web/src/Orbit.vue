@@ -6,19 +6,23 @@ import type {Topology} from 'topojson-specification'
 import atlas from 'world-atlas/countries-110m.json'
 import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin,Orbit as OrbitIcon,PanelRightClose,PanelRightOpen,Plane,RefreshCw,Satellite,Search,Ship,Sun,X} from '@lucide/vue'
 import OrbitObjectCard from './OrbitObjectCard.vue'
+import FrostJourneyPanel from './FrostJourneyPanel.vue'
+import {useFrostJourney} from './useFrostJourney'
+import type {FrostAction,FrostPoint} from './frostJourney'
 import OrbitCameraPanel from './OrbitCameraPanel.vue'
 import OrbitCameraGrid from './OrbitCameraGrid.vue'
 import {useOrbitCameras} from './useOrbitCameras'
 import type {CameraAction,RoadCamera} from './orbitCameras'
 import {useOrbitRegistry,objectBrief} from './orbitRegistry'
 import type {Brief} from './research'
-const emit=defineEmits<{archiveRead:[message:string],observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
+const emit=defineEmits<{archiveRead:[message:string],frostRead:[message:string],observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
 import OrbitRadioPanel from './OrbitRadioPanel.vue'
 import type {RadioPlayer} from './useRadioPlayer'
 const props=defineProps<{phase:string,speechError:string,radio:RadioPlayer}>()
 props.radio.fly=fly
 onUnmounted(()=>{if(props.radio.fly===fly)props.radio.fly=undefined})
 function radioPanel(){
+  frost.tv=false
   closeArchive()
   closeSky()
   cams.reset()
@@ -36,6 +40,7 @@ import type {ArchiveQuery} from './earthArchive'
 const archiveView=ref<InstanceType<typeof EarthArchive>>()
 const archiveCenter=ref<Point>()
 function openArchive(){
+  frost.tv=false
   archiveCenter.value=[...center.value]
   cams.reset()
   closeSky()
@@ -79,6 +84,45 @@ import {useAtlas} from './useAtlas'
 const collapsed=ref(false)
 const catalog=ref(false)
 const scroll=ref<HTMLElement>()
+const frost=reactive(useFrostJourney())
+function frostFly(point:FrostPoint){
+  if(!frost.enabled)return
+  if(fallback.value){center.value=point;zoom.value=1.5;return}
+  if(!ready.value){pendingView=()=>frostFly(point);return}
+  fly(point,1400000,true)
+}
+function frostOpen(){
+  closeArchive()
+  closeSky()
+  cams.reset()
+  following.value=catalog.value=collapsed.value=false
+  selected.value=''
+  frost.open()
+  nextTick(()=>scroll.value?.scrollTo(0,0))
+  frostFly(frost.frame.point)
+}
+function frostClose(){
+  if(frost.tv)earth.value?.cancelTravel()
+  frost.close()
+}
+function frostCommand(action:FrostAction){
+  if(action==='close'){frostClose();return 'Новогоднее путешествие закрыто.'}
+  if(!frost.enabled||action==='open'||action==='replay'||action==='tv'){
+    frostOpen()
+  }
+  return frost.command(action)
+}
+let frostCameraAt=0
+let frostCameraPoint:FrostPoint|undefined
+watch(()=>[frost.tv,frost.epoch] as const,([tv],[was])=>{
+  if(!tv)return
+  const p=frost.frame.point,t=performance.now()
+  if(!was||(!frostCameraPoint||t-frostCameraAt>5000&&geoDistance(p,frostCameraPoint)>.025)){
+    frostCameraAt=t
+    frostCameraPoint=[...p]
+    frostFly(p)
+  }
+})
 const icons={space:OrbitIcon,geo:Satellite,seismic:Activity,air:Plane,ships:Ship,city:MapPin}
 watch(catalog,()=>scroll.value?.scrollTo(0,0))
 const localModel=ref(false)
@@ -88,6 +132,7 @@ const paused=ref(matchMedia('(prefers-reduced-motion: reduce)').matches)
 const place=ref('')
 const label=computed(()=>[...destinations,...bodies].find(b=>b.id===place.value)?.name)
 function go(id:string,finish?:(ok:boolean)=>void) {
+  frost.tv=false
   cams.reset()
   closeSky()
   following.value=false
@@ -214,6 +259,7 @@ watch(()=>cams.panel,visible=>{
   if(!visible&&cams.opened.length>1)cams.open([])
 })
 function enterCameras(){
+  frost.tv=false
   if(!online.value)return
   selected.value=''
   following.value=false
@@ -244,8 +290,9 @@ const {googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus
   conditions,meteoStatus,forecast,frontStatus,marine,seaStatus,stopSea,clearWeather,clearFronts}=useAtlas(online,center,query)
 const visibleWeather=computed(()=>live.value?weather.value:[])
 const visibleFronts=computed(()=>live.value?fronts.value:[])
-function fly(p:Point,h:number){
-  if(!ready.value){pendingView=()=>fly(p,h);return}
+function fly(p:Point,h:number,keepFrostTV=false){
+  if(!keepFrostTV)frost.tv=false
+  if(!ready.value){pendingView=()=>fly(p,h,keepFrostTV);return}
   selected.value=''
   following.value=false
   earth.value?.fly(p,h)
@@ -512,7 +559,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({frostCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -552,6 +599,7 @@ function chooseFirst() {
   else {catalog.value=true;void search()}
 }
 function focus(t:Target,useLocal=false) {
+  frost.tv=false
   cams.open([])
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
   if(t.id.startsWith('l')&&!t.sat)return pickStar(t.id)
@@ -603,17 +651,22 @@ const trajectory=computed(()=>{
   return coordinates
 })
 const trail=computed(()=>path.value({type:'LineString',coordinates:trajectory.value.map(p=>p.point)})||'')
+const frostPath=computed(()=>frost.enabled?path.value({type:'LineString',coordinates:frost.route.stops.map(s=>s.point)})||'':'')
+const frostMarker=computed(()=>frost.enabled&&geoDistance(frost.frame.point,center.value)<=Math.PI/2?projection.value(frost.frame.point):null)
 function scale(factor:number) {
+  frost.tv=false
   if(earth.value) return earth.value.scale(factor)
   zoom.value=Math.min(80,Math.max(1,zoom.value*factor))
 }
 function pan(dx:number,dy:number) {
+  frost.tv=false
   following.value=false
   center.value=[((center.value[0]+dx/zoom.value+540)%360+360)%360-180,
     Math.max(-90,Math.min(90,center.value[1]+dy/zoom.value))]
 }
 let drag:{x:number,y:number,id:number}|undefined
 function start(e:PointerEvent) {
+  frost.tv=false
   if(!e.isPrimary || e.button!==0) return
   ;(e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId)
   drag={x:e.clientX,y:e.clientY,id:e.pointerId}
@@ -644,8 +697,9 @@ function move(e:PointerEvent) {
     </OrbitObjectCard>
     <div class="stage" :class="{multiview:cams.opened.length>1}">
     <div class="scene" :class="{night}">
-      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
+      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC<br v-if="frost.enabled"/><span v-if="frost.enabled" style="color:#ffdc95">НОВОГОДНЯЯ СИМУЛЯЦИЯ</span></div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
+        :frost="frost.enabled?{route:frost.route,frame:frost.frame}:undefined"
         :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
         :air-quality="!cams.projected&&cams.opened.length<2&&!observing?airQuality:undefined"
         :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
@@ -657,8 +711,8 @@ function move(e:PointerEvent) {
         :google-key="mapMode==='satellite'?googleKey:''" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
         :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
-        :trail="trajectory" :following="following" :colors="colors" @select="focus" @manual="following=false"
-        @view="(point,factor)=>{center=point;zoom=factor}" @fallback="fallback=true;zoom=1"/>
+        :trail="trajectory" :following="following" :colors="colors" @select="focus" @manual="following=false;frost.tv=false"
+        @view="(point,factor)=>{center=point;zoom=factor}" @fallback="fallback=true;zoom=1;if(frost.enabled)frostFly(frost.frame.point)"/>
       <svg v-else viewBox="0 0 600 600" tabindex="0" aria-label="Глобус. Вращение стрелками, масштаб кнопками плюс и минус"
         @pointerdown="start" @pointermove="move" @lostpointercapture="drag=undefined"
         @wheel.prevent="scale($event.deltaY<0?1.2:1/1.2)"
@@ -680,6 +734,11 @@ function move(e:PointerEvent) {
         <circle cx="300" cy="300" :r="264*zoom" fill="url(#limb)" stroke="#93d4ec"/>
         <circle v-if="zoom===1" cx="300" cy="300" r="278" fill="none" stroke="#99baca" stroke-dasharray="1 9" stroke-width="5"/>
         <path :d="trail" fill="none" stroke="#fff300" stroke-dasharray="4 4"/>
+        <path v-if="frost.enabled" :d="frostPath" stroke="#addfff" fill="none" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <g v-if="frostMarker" :transform="'translate('+frostMarker[0]+' '+frostMarker[1]+')'" aria-label="Дед Мороз · симуляция">
+          <circle r="8" fill="#ffce74" stroke="#fff" stroke-width="1.5"/>
+          <text y="-15" text-anchor="middle" fill="#ffe0a2" stroke="#102436" paint-order="stroke" stroke-width="3" font-size="12">ДЕД МОРОЗ · СИМУЛЯЦИЯ</text>
+        </g>
         <g v-for="m in marks" :key="m.id" :transform="'translate('+m.x+' '+m.y+')'" :fill="colors[m.layer]"
            @pointerdown.stop @click="focus(m)" style="cursor:pointer">
           <title>{{m.name}}</title>
@@ -693,7 +752,7 @@ function move(e:PointerEvent) {
       </svg>
       <div class="controls">
         <button @click="scale(.67)" aria-label="Отдалить">−</button>
-        <button @click="zoom=1; following=false;earth?.home()" title="Весь глобус">{{far?'Земля':zoom.toFixed(1)+'×'}}</button>
+        <button @click="zoom=1; following=false;frost.tv=false;earth?.home()" title="Весь глобус">{{far?'Земля':zoom.toFixed(1)+'×'}}</button>
         <button @click="scale(1.5)" aria-label="Приблизить">+</button>
         <button :aria-pressed="night" @click="night=!night">ПНВ</button>
       </div>
@@ -748,6 +807,8 @@ function move(e:PointerEvent) {
         <small>±24 ч · орбиты по расчёту. Транспорт — до 30 мин истории вкладки. Погода по доступным кадрам.</small>
       </details>
       <div class="scroll" ref="scroll">
+      <FrostJourneyPanel v-if="!catalog&&!cams.panel&&!observing" :journey="frost" @open="frostOpen" @close="frostClose"
+        @fly="p=>{frost.tv=false;frostFly(p)}" @read="emit('frostRead',$event)"/>
       <div v-if="current&&!object" class="card">
         <button @click="selected=''" aria-label="Снять выбор"><X/></button>
         <b>{{current.name}}</b>

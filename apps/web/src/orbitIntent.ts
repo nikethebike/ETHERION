@@ -1,10 +1,12 @@
 import {spaceCommand} from './space'
+import {frostIntent,type FrostAction} from './frostJourney'
 import {radioIntent,type RadioAction} from './radioIntent'
 import {archiveIntent,type ArchiveQuery} from './earthArchive'
 import {familyFilter} from './satelliteFamilies'
 import {cameraIntent,type CameraAction} from './orbitCameras'
 
 type Intent =
+  | {kind:'frost',action:FrostAction}
   | {kind:'airQuality',mode:'local'|'world'|'off'}
   | RadioAction
   | {kind:'archive',query:ArchiveQuery}
@@ -20,6 +22,8 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
   const phrase=text.toLowerCase().replace(/ё/g,'е').replace(/[,.:!?…«»]+/g,' ')
     .replace(/\s+/g,' ').trim().replace(/^(марк|эфирион) /,'')
     .replace(/^пожалуйста | пожалуйста$/g,'')
+  const frost=frostIntent(phrase)
+  if(frost)return {kind:'frost',action:frost}
   const query=archiveIntent(phrase)
   if(query)return {kind:'archive',query}
   const radio=radioIntent(phrase,radioActive)
