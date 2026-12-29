@@ -2,7 +2,7 @@ import {computed,onUnmounted,ref} from 'vue'
 import {frostRoute,frostSeason,frostFrame,type FrostAction} from './frostJourney'
 export function useFrostJourney(){
   const enabled=ref(false),route=ref(frostRoute(frostSeason(Date.now())))
-  const epoch=ref(Date.now()),real=ref(Date.now()),demo=ref(false),speed=ref(0),tv=ref(false)
+  const epoch=ref(Date.now()),real=ref(Date.now()),demo=ref(false),speed=ref(0),tv=ref(false),revision=ref(0)
   const frame=computed(()=>frostFrame(route.value,epoch.value))
   let timer=0,previous=performance.now()
   function tick(){
@@ -29,16 +29,16 @@ export function useFrostJourney(){
     speed.value=0
     clearInterval(timer)
   }
-  function live(){demo.value=false;speed.value=0;epoch.value=real.value=Date.now()}
-  function replay(){demo.value=true;epoch.value=route.value.start;play(600)}
+  function live(){revision.value++;demo.value=false;speed.value=0;epoch.value=real.value=Date.now()}
+  function replay(){revision.value++;demo.value=true;epoch.value=route.value.start;play(600)}
   function seek(t:number){
     if(!Number.isFinite(t))return
-    demo.value=true;speed.value=0;epoch.value=Math.max(route.value.start,Math.min(route.value.end,t))
+    revision.value++;demo.value=true;speed.value=0;epoch.value=Math.max(route.value.start,Math.min(route.value.end,t))
   }
   function play(rate:number){
     if(![0,60,300,600,1800].includes(rate))return
-    if(!demo.value){demo.value=true;epoch.value=Math.max(route.value.start,Math.min(route.value.end,epoch.value))}
-    if(rate&&epoch.value>=route.value.end)epoch.value=route.value.start
+    if(!demo.value){revision.value++;demo.value=true;epoch.value=Math.max(route.value.start,Math.min(route.value.end,epoch.value))}
+    if(rate&&epoch.value>=route.value.end){revision.value++;epoch.value=route.value.start}
     speed.value=rate;previous=performance.now()
   }
   function say(){
@@ -58,5 +58,5 @@ export function useFrostJourney(){
     return say()
   }
   onUnmounted(close)
-  return {enabled,route,epoch,real,demo,speed,tv,frame,open,close,live,replay,seek,play,say,command}
+  return {enabled,route,epoch,real,demo,speed,tv,revision,frame,open,close,live,replay,seek,play,say,command}
 }

@@ -8,6 +8,7 @@ import {Activity,Building2,ChevronRight,Cloud,CloudRain,Crosshair,Layers3,MapPin
 import OrbitObjectCard from './OrbitObjectCard.vue'
 import FrostJourneyPanel from './FrostJourneyPanel.vue'
 import {useFrostJourney} from './useFrostJourney'
+import {useFrostRadio} from './useFrostRadio'
 import type {FrostAction,FrostPoint} from './frostJourney'
 import OrbitCameraPanel from './OrbitCameraPanel.vue'
 import OrbitCameraGrid from './OrbitCameraGrid.vue'
@@ -18,7 +19,7 @@ import type {Brief} from './research'
 const emit=defineEmits<{archiveRead:[message:string],frostRead:[message:string],observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
 import OrbitRadioPanel from './OrbitRadioPanel.vue'
 import type {RadioPlayer} from './useRadioPlayer'
-const props=defineProps<{phase:string,speechError:string,radio:RadioPlayer}>()
+const props=defineProps<{phase:string,speechBusy:boolean,speechError:string,radio:RadioPlayer}>()
 props.radio.fly=fly
 onUnmounted(()=>{if(props.radio.fly===fly)props.radio.fly=undefined})
 function radioPanel(){
@@ -85,6 +86,7 @@ const collapsed=ref(false)
 const catalog=ref(false)
 const scroll=ref<HTMLElement>()
 const frost=reactive(useFrostJourney())
+const frostComms=reactive(useFrostRadio(computed(()=>frost.enabled),computed(()=>props.speechBusy||props.phase!=='ready'||props.radio.playing),computed(()=>frost.revision),()=>({route:frost.route,frame:frost.frame,demo:frost.demo})))
 function frostFly(point:FrostPoint){
   if(!frost.enabled)return
   if(fallback.value){center.value=point;zoom.value=1.5;return}
@@ -103,10 +105,18 @@ function frostOpen(){
 }
 function frostClose(){
   if(frost.tv)earth.value?.cancelTravel()
+  frostComms.disable()
   frost.close()
 }
 function frostCommand(action:FrostAction){
   if(action==='close'){frostClose();return 'Новогоднее путешествие закрыто.'}
+  if(action==='radioOff'){frostComms.disable();return 'Праздничная рация выключена.'}
+  if(action==='radioOn'||action==='radioRepeat'){
+    if(!frost.enabled)frostOpen()
+    if(action==='radioRepeat')frostComms.repeat()
+    else frostComms.enable()
+    return 'Праздничная рация открыта. Слушаем вымышленные переговоры.'
+  }
   if(!frost.enabled||action==='open'||action==='replay'||action==='tv'){
     frostOpen()
   }
@@ -807,7 +817,7 @@ function move(e:PointerEvent) {
         <small>±24 ч · орбиты по расчёту. Транспорт — до 30 мин истории вкладки. Погода по доступным кадрам.</small>
       </details>
       <div class="scroll" ref="scroll">
-      <FrostJourneyPanel v-if="!catalog&&!cams.panel&&!observing" :journey="frost" @open="frostOpen" @close="frostClose"
+      <FrostJourneyPanel v-if="!catalog&&!cams.panel&&!observing" :journey="frost" :comms="frostComms" @open="frostOpen" @close="frostClose"
         @fly="p=>{frost.tv=false;frostFly(p)}" @read="emit('frostRead',$event)"/>
       <div v-if="current&&!object" class="card">
         <button @click="selected=''" aria-label="Снять выбор"><X/></button>

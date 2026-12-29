@@ -606,7 +606,7 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-error="error" @archive-read="archiveRead" @frost-read="frostRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
+      <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-busy="busy||opening" :speech-error="error" @archive-read="archiveRead" @frost-read="frostRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
         <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
           :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
       </Orbit>

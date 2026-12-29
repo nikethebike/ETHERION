@@ -4,7 +4,9 @@ import {Gift,Snowflake,Play,Pause,LocateFixed,Radio,X} from '@lucide/vue'
 import {frostTime,frostLocal,type FrostPoint} from './frostJourney'
 import type {UnwrapNestedRefs} from 'vue'
 import type {useFrostJourney} from './useFrostJourney'
-const props=defineProps<{journey:UnwrapNestedRefs<ReturnType<typeof useFrostJourney>>}>()
+import type {useFrostRadio} from './useFrostRadio'
+import FrostRadioPanel from './FrostRadioPanel.vue'
+const props=defineProps<{journey:UnwrapNestedRefs<ReturnType<typeof useFrostJourney>>,comms:UnwrapNestedRefs<ReturnType<typeof useFrostRadio>>}>()
 const emit=defineEmits<{fly:[point:FrostPoint],read:[text:string],open:[],close:[]}>()
 const j=props.journey
 const count=computed(()=>j.route.stops.length-2)
@@ -44,6 +46,7 @@ const title=computed(()=>j.frame.phase==='waiting'?'Готовится в Вел
         </div>
       </template>
       <button class="read" @click="emit('read',j.say())">🎙 Сводка Марка</button>
+      <FrostRadioPanel :comms="comms"/>
       <details>
         <summary>Маршрут · {{count}} городов</summary>
         <button v-for="(stop,i) in j.route.stops" :key="i" class="stop" :class="{visited:i<=j.frame.index&&j.frame.phase!=='waiting'}" @click="j.seek(stop.time);emit('fly',stop.point)">

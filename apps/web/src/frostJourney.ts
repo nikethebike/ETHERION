@@ -92,8 +92,11 @@ export function frostFrame(route:FrostRoute,epoch:number):FrostFrame{
 }
 export const frostTime=(time:number)=>new Date(time).toISOString().slice(0,16).replace('T',' ')+' UTC'
 export const frostLocal=(stop:FrostStop)=>new Date(stop.time+stop.offset*60000).toISOString().slice(11,16)
-export type FrostAction='open'|'close'|'status'|'replay'|'live'|'tv'|'pause'
+export type FrostAction='open'|'close'|'status'|'replay'|'live'|'tv'|'pause'|'radioOn'|'radioOff'|'radioRepeat'
 export function frostIntent(phrase:string):FrostAction|undefined{
+  if(/^(?:включи|открой) (?:рацию|переговоры|радиопереговоры) деда мороза$/.test(phrase))return 'radioOn'
+  if(/^(?:выключи|закрой|останови) (?:рацию|переговоры|радиопереговоры) деда мороза$/.test(phrase))return 'radioOff'
+  if(/^повтори (?:переговоры|радиопереговоры) деда мороза$/.test(phrase))return 'radioRepeat'
   const name='(?:деда мороза|дед мороз|дедушку мороза|санта клауса|санту|новогоднее путешествие|путешествие деда мороза|новогодний трекер)'
   if(new RegExp('^(?:покажи|открой|включи|найди) (?:мне )?'+name+'$').test(phrase))return 'open'
   if(/^(?:где (?:сейчас )?дед мороз|сколько подарков (?:доставил|раздал) дед мороз|сводка деда мороза)$/.test(phrase))return 'status'
