@@ -6,7 +6,7 @@ import OrbitRadioSpectrum from './OrbitRadioSpectrum.vue'
 import RadioTranscript from './RadioTranscript.vue'
 const props=defineProps<{r:RadioPlayer}>()
 const emit=defineEmits<{open:[]}>()
-const tabs={catalog:'Поиск',favorites:'★',history:'История',sdr:'SDR'}
+const tabs={catalog:'Поиск',favorites:'★',history:'История',sdr:'SDR',weather:'Погода'}
 const time=ref('07:00'),favoriteId=ref('')
 const genres=computed(()=>[...new Set(props.r.favorites.flatMap(f=>f.tags.split(',').map(t=>t.trim()).filter(Boolean)))].slice(0,8))
 const local=(s:Station)=>[s.country,s.region].filter(Boolean).join(' · ')
@@ -23,9 +23,9 @@ const catalogs=[
 </script>
 <template>
   <div class="radio">
-    <button class="heading" :aria-expanded="r.open" @click="r.open?r.open=false:emit('open')"><Radio/> Радио <small>{{r.playing?active?.name:'ИНТЕРНЕТ · SDR'}}</small><X v-if="r.open"/></button>
+    <button class="heading" :aria-expanded="r.open" @click="r.open?r.open=false:emit('open')"><Radio/> Радио <small>{{r.weather.active?'Погодное радио':r.playing?active?.name:'ИНТЕРНЕТ · SDR'}}</small><X v-if="r.open"/></button>
     <template v-if="r.open">
-      <div v-if="active" class="player">
+      <div v-if="active&&!r.weather.active" class="player">
         <div class="flex">
           <img v-if="r.logo" :src="r.logo" alt=""/><Radio v-else/>
           <div class="identity"><b>{{active.name}}</b><small>{{local(active)}} · {{quality(active)}}</small></div>
@@ -50,7 +50,30 @@ const catalogs=[
       </div>
       <div class="flex"><label><input type="checkbox" v-model="r.labels"/>Подписи на карте</label><label><input type="checkbox" v-model="r.noise"/>Радиопомехи</label></div>
       <div class="flex tabs"><button v-for="(label,id) in tabs" :key="id" :aria-pressed="r.tab===id" @click="r.show(id)">{{label}}</button></div>
-      <template v-if="r.tab==='sdr'">
+      <template v-if="r.tab==='weather'">
+        <b>ETHERION Weather Radio</b>
+        <small>Виртуальная станция · прогноз модели, не официальный эфир экстренных служб.</small>
+        <form @submit.prevent="r.weather.find(r.weather.city)">
+          <input v-model="r.weather.city" maxlength="90" placeholder="Город или регион" aria-label="Город погодного радио"/>
+          <button type="submit" class="primary" :disabled="r.weather.resolving">Найти город и включить</button>
+        </form>
+        <button v-for="place in r.weather.choices" :key="place.id" @click="r.weather.start(place)">{{place.name}}</button>
+        <small role="status">{{r.weather.status}}</small>
+        <div v-if="r.weather.active" class="player">
+          <b>{{r.weather.location?.name}}</b>
+          <div class="flex">
+            <button type="button" @click="r.weather.repeat()">▶ Повторить</button>
+            <button type="button" @click="r.stop()">■ Остановить</button>
+            <input type="range" min="0" max="1" step=".01" v-model.number="r.volume" aria-label="Громкость погодного радио"/>
+          </div>
+          <small v-if="r.weather.bulletin">{{r.weather.bulletin.text}}</small>
+          <small>Сводка повторяется через минуту после окончания и обновляется каждые 15 минут.</small>
+          <div class="flex"><button v-for="m in [15,30,60]" :key="m" @click="r.sleep(m)">{{m}} мин</button><button v-if="r.stopAt" @click="r.sleep(0)">Сброс {{r.stopAt}}</button></div>
+        </div>
+        <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Источник: Open-Meteo ↗</a>
+        <a href="https://meteoinfo.ru/hazardsbull/" target="_blank" rel="noopener noreferrer">Официальные предупреждения России: Гидрометцентр ↗</a>
+      </template>
+      <template v-else-if="r.tab==='sdr'">
         <small>Эфирные приёмники и справочники открываются на сайтах операторов. Интернет-поток не подтверждает приём на FM или AM.</small>
         <a v-for="[label,url] in catalogs" :key="url" :href="url" target="_blank" rel="noopener noreferrer">{{label}} ↗</a>
         <small>Локальный USB SDR пока не подключён.</small>
