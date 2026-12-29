@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import {computed,ref,watch,reactive,onBeforeUnmount} from 'vue'
-import {Wind,Cloud,Radar,Tornado,Play,Pause,RefreshCw} from '@lucide/vue'
+import {Wind,Cloud,Radar,Tornado,Play,Pause,RefreshCw,Zap} from '@lucide/vue'
+import {fields,type Field,type LightningFrame} from './weatherRaster'
 import {fetchWeather,type LayerState,type StormPoint,type WeatherFrame} from './weatherFields'
 const props=defineProps<{state:LayerState,epoch?:number}>()
 const emit=defineEmits<{frame:[value:WeatherFrame],fly:[point:[number,number],height:number]}>()
+const field=ref<Field|''>(''),opacity=ref(.62)
+const lightning=ref<LightningFrame[]>([])
 const options=[
   {id:'wind',title:'Ветер на высоте 10 м',icon:Wind},
+  {id:'lightning',title:'Молнии · GOES',icon:Zap},
   {id:'radar',title:'Радар осадков',icon:Radar},
   {id:'clouds',title:'Спутниковые облака',icon:Cloud},
   {id:'storms',title:'Циклоны',icon:Tornado}
 ] as const
-const enabled=reactive({wind:false,radar:false,clouds:false,storms:false})
+const enabled=reactive({wind:false,radar:false,clouds:false,storms:false,lightning:false})
 type Kind=keyof typeof enabled
-const status=reactive<Record<Kind,string>>({wind:'',clouds:'',radar:'',storms:''})
+const status=reactive<Record<Kind,string>>({wind:'',clouds:'',radar:'',storms:'',lightning:''})
 const radar=ref<{time:number,path:string}[]>([]),clouds=ref<number[]>([]),tracks=ref<StormPoint[][]>([])
 const jobs=new Map<Kind,AbortController>()
 const now=ref(Math.floor(Date.now()/1000)),cursor=ref<number>(),play=ref(false)
@@ -20,7 +24,7 @@ const step=10800
 const retry=ref(0)
 const base=computed(()=>Math.floor(now.value/step)*step)
 const winds=computed(()=>Array.from({length:7},(_,i)=>base.value+(i-2)*step))
-const frames=computed(()=>[...new Set([...(enabled.wind?winds.value:[]),...clouds.value,
+const frames=computed(()=>[...new Set([...(enabled.wind||field.value?winds.value:[]),...clouds.value,
   ...radar.value.map(r=>r.time)])].sort((a,b)=>a-b))
 const latest=computed(()=>frames.value.filter(t=>t<=now.value).at(-1))
 const index=computed(()=>Math.max(0,frames.value.indexOf(cursor.value??latest.value??0)))
@@ -33,8 +37,10 @@ const frame=computed<WeatherFrame>(()=>{
   const c=clouds.value.filter(x=>x<=t).at(-1)
   const r=radar.value.filter(x=>x.time<=t).at(-1)
   return {
+    field:field.value||undefined,valid:field.value&&w&&t-w<step?w:undefined,opacity:opacity.value,
+    lightning:enabled.lightning&&props.epoch==null&&cursor.value===undefined?lightning.value:undefined,
     wind:enabled.wind&&w&&t-w<step?w:undefined,
-    observing:enabled.clouds||enabled.radar,
+    observing:enabled.clouds||enabled.radar||!!field.value,
     retry:retry.value,
     cloud:c&&t<=now.value&&t-c<7200?c:undefined,
     radar:r&&t-r.time<600?r.path:undefined,
@@ -43,7 +49,9 @@ const frame=computed<WeatherFrame>(()=>{
 })
 watch(frame,f=>emit('frame',f),{immediate:true})
 function describe(k:Kind){
+  if(k==='lightning'&&(props.epoch!=null||cursor.value!==undefined))return 'Только в режиме «Сейчас»'
   if(status[k])return status[k]
+  if(k==='lightning')return lightning.value.map(f=>'G'+f.satellite+' · '+f.points.length+' · '+new Date(f.time*1000).toISOString().slice(11,19)+' UTC').join(' / ')+(lightning.value.length===1?' · неполное покрытие':'')
   if(k==='storms')return 'Сводка Esri · '+(tracks.value.length?'систем '+tracks.value.length:'активных систем нет')
   const name=k==='clouds'?'cloud':k
   const date=k==='radar'?radar.value.find(r=>r.path===frame.value.radar)?.time:frame.value[name as 'wind'|'cloud']
@@ -53,6 +61,7 @@ async function load(k:Kind){
   jobs.get(k)?.abort()
   if(k==='wind')return
   if(!enabled[k]){
+    if(k==='lightning')lightning.value=[]
     if(k==='clouds')clouds.value=[]
     if(k==='radar')radar.value=[]
     if(k==='storms')tracks.value=[]
@@ -66,6 +75,7 @@ async function load(k:Kind){
     const rows=await (await fetchWeather(k,job.signal)).json()
     if(job.signal.aborted)return
     if(k==='radar')radar.value=rows
+    if(k==='lightning')lightning.value=rows
     if(k==='clouds')clouds.value=rows
     if(k==='storms'){
       const systems=new Map<string,StormPoint[]>()
@@ -78,7 +88,10 @@ async function load(k:Kind){
       tracks.value=Array.from(systems.values(),tr=>tr.sort((a,b)=>a.properties.TAU-b.properties.TAU))
     }
     status[k]=''
-  }catch{if(!job.signal.aborted)status[k]='Источник недоступен'}
+  }catch{if(!job.signal.aborted){
+    if(k==='lightning')lightning.value=[]
+    status[k]='Источник недоступен'
+  }}
 }
 function live(){
   cursor.value=undefined
@@ -95,26 +108,54 @@ function toggle(k:Kind){
   live()
   void load(k)
 }
+function setLayer(layer:Field|'lightning',on:boolean){
+  if(layer==='lightning'){
+    enabled.lightning=on
+    void load('lightning')
+  }else field.value=on?layer:''
+  live()
+}
+defineExpose({setLayer})
 const controls=ref<HTMLElement>()
 const tick=window.setInterval(()=>{
   if(!play.value||document.hidden||Object.values(props.state).includes('Загрузка…'))return
   if(!controls.value?.getClientRects().length){play.value=false;return}
   cursor.value=frames.value[(index.value+1)%frames.value.length]
 },1800)
-const poll=window.setInterval(()=>{if(!document.hidden&&!play.value&&cursor.value===undefined&&Object.values(enabled).some(Boolean))refresh()},300000)
+const poll=window.setInterval(()=>{if(!document.hidden&&!play.value&&cursor.value===undefined&&(field.value||Object.values(enabled).some(Boolean)))refresh()},300000)
+const flashPoll=window.setInterval(()=>{if(enabled.lightning&&!document.hidden&&props.epoch==null&&cursor.value===undefined)void load('lightning')},60000)
 onBeforeUnmount(()=>{
-  clearInterval(tick);clearInterval(poll)
+  clearInterval(tick);clearInterval(poll);clearInterval(flashPoll)
   jobs.forEach(j=>j.abort())
   emit('frame',{})
 })
 </script>
 <template>
   <div class="observations" ref="controls">
+    <select aria-label="Погодное поле" v-model="field" @change="live">
+      <option value="">Погодные поля · выкл.</option>
+      <option v-for="(f,id) in fields" :key="id" :value="id">{{f.title}}</option>
+    </select>
+    <div v-if="field">
+      <small>NOAA GFS · 1° · {{state.field||(frame.valid?stamp(frame.valid):'Вне интервала')}}</small>
+      <div class="gradient" :style="{background:'linear-gradient(90deg,'+fields[field].colors.join(',')+')'}"/>
+      <div class="bar">
+        <span>{{fields[field].min}}</span>
+        <span>{{(fields[field].min+fields[field].max)/2}} {{fields[field].unit}}</span>
+        <span>{{fields[field].max}}{{field==='humidity'?' %':'+'}}</span>
+      </div>
+      <small>Непрозрачность · {{Math.round(opacity*100)}} %</small>
+      <input type="range" min=".15" max=".95" step=".05" v-model.number="opacity" aria-label="Непрозрачность поля"/>
+    </div>
     <button v-for="o in options" :key="o.id" class="layer" :aria-pressed="enabled[o.id]" @click="toggle(o.id)">
       <component :is="o.icon"/><span>{{o.title}}<small v-if="enabled[o.id]">{{describe(o.id)}}</small></span><i/>
     </button>
     <small v-if="!enabled.radar">При включении радара RainViewer получит район карты.</small>
-    <div v-if="Object.values(enabled).some(Boolean)" class="timeline">
+    <template v-if="enabled.lightning">
+      <small>NOAA GLM · Америка и прилегающие океаны. Последние кадры по 20 с, обновление раз в минуту. Зоны обзора пересекаются.</small>
+      <button v-if="frame.lightning?.some(f=>f.points.length)" @click="emit('fly',frame.lightning.find(f=>f.points.length)!.points[0],3200000)">К зарегистрированной вспышке ↗</button>
+    </template>
+    <div v-if="field||Object.values(enabled).some(Boolean)" class="timeline">
       <div class="bar">
         <button v-if="frames.length>1&&epoch==null" :aria-label="play?'Пауза кадров':'Воспроизвести кадры'" @click="play=!play"><Pause v-if="play"/><Play v-else/></button>
         <b>{{time?stamp(time):'Текущая сводка'}}</b>
@@ -139,6 +180,8 @@ onBeforeUnmount(()=>{
   </div>
 </template>
 <style scoped>
+select{display:block;width:100%;background:#242729;color:#eee;border:1px solid #444;border-radius:4px;padding:8px;font:12px var(--body)}
+.gradient{height:6px;border-radius:2px;margin:9px 0 5px}
 button.layer,.bar{display:flex;align-items:center;gap:9px;width:100%;text-align:left}
 .layer{padding:8px 0;font-weight:700}
 .layer i{margin-left:auto;width:12px;height:12px;border:1px solid #666;border-radius:2px}

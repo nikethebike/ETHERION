@@ -70,6 +70,10 @@ import AirControls from './AirControls.vue'
 import {useAirQuality} from './orbitAir'
 import {useSurface} from './orbitSurface'
 import WeatherControls from './WeatherControls.vue'
+import type {EnvironmentLayer} from './orbitIntent'
+const weatherPanel=ref<HTMLDetailsElement>()
+const weatherControls=ref<InstanceType<typeof WeatherControls>>()
+const surfacePanel=ref<HTMLElement>()
 import type {WeatherFrame,LayerState} from './weatherFields'
 const weatherFrame=ref<WeatherFrame>({})
 const weatherState=reactive<LayerState>({})
@@ -156,6 +160,32 @@ const center=ref<Point>([29,9])
 const zoom=ref(1)
 const surface=reactive(useSurface(online,center,now,live))
 const airQuality=useAirQuality(online,live,center)
+function environmentCommand(layer:EnvironmentLayer,on:boolean){
+  if(!online.value||fallback.value)return 'Включите сеть и трёхмерную карту.'
+  if(on&&!live.value&&(layer==='perimeters'||layer==='lightning'))return 'Верните часы в режим «Сейчас».'
+  if(on){
+    closeSky()
+    cams.reset()
+    following.value=catalog.value=collapsed.value=false
+    selected.value=''
+  }
+  if(layer==='contours'||layer==='perimeters'){
+    surface[layer]=on
+    if(on&&layer==='contours')surface.heat=true
+    if(on)nextTick(()=>surfacePanel.value?.scrollIntoView({block:'start'}))
+  }else{
+    weatherControls.value?.setLayer(layer,on)
+    if(on&&weatherPanel.value){
+      weatherPanel.value.open=true
+      nextTick(()=>weatherPanel.value?.scrollIntoView({block:'start'}))
+    }
+  }
+  if(!on)return 'Слой выключен.'
+  if(layer==='lightning')return 'Показываю вспышки молний в зоне обзора спутников над Америкой.'
+  if(layer==='perimeters')return 'Загружаю обновлённые за неделю контуры природных пожаров в США.'
+  if(layer==='contours')return 'Показываю линии интенсивности тепловой карты.'
+  return 'Включаю глобальное поле по прогнозу погоды.'
+}
 function airCommand(mode:'world'|'local'|'off'){
   if(mode==='off'){
     airQuality.enabled=false
@@ -512,7 +542,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({environmentCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -727,7 +757,7 @@ function move(e:PointerEvent) {
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active):0}}/{{keys.length+7}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active):0}}/{{keys.length+8}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
         <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
       </div>
@@ -822,7 +852,7 @@ function move(e:PointerEvent) {
             </div>
           </template>
         </div>
-        <SurfaceControls v-if="online&&!fallback" :s="surface" :live="live" @fly="fly"/>
+        <div v-if="online&&!fallback" ref="surfacePanel"><SurfaceControls :s="surface" :live="live" @fly="fly"/></div>
         <div v-if="online" class="group">
           <h3>Отслеживание</h3>
           <div class="layer-row" :class="{on:showStar}" style="--signal:#8cc7f9">
@@ -869,9 +899,9 @@ function move(e:PointerEvent) {
         <small>{{googleStatus}}</small>
         <button v-if="googleKey" @click="googleKey=''">Отключить и вернуть поиск городов</button>
       </details>
-      <details class="atlas" v-if="online&&!fallback">
+      <details class="atlas" v-if="online&&!fallback" ref="weatherPanel">
         <summary><CloudRain/>Погода и фронты</summary>
-        <WeatherControls :epoch="live?undefined:now" :state="weatherState" @frame="weatherFrame=$event" @fly="fly"/>
+        <WeatherControls ref="weatherControls" :epoch="live?undefined:now" :state="weatherState" @frame="weatherFrame=$event" @fly="fly"/>
         <small v-if="!live">Для Open-Meteo и фронтов верните часы в режим «Сейчас».</small>
         <small>Open-Meteo · 25 точек вокруг центра карты. Белый — облачность, синий — осадки, стрелка — направление ветра.</small>
         <button :disabled="!live" @click="weatherHere">Погода в центре карты</button>

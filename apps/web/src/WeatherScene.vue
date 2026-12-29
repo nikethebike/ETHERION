@@ -2,12 +2,30 @@
 import {ref,watch,onBeforeUnmount} from 'vue'
 import type {Viewer,ImageryLayer} from 'cesium'
 import {animateWind,fetchWeather,type LayerState,type WeatherFrame} from './weatherFields'
+import {raster} from './weatherRaster'
 declare const Cesium:typeof import('cesium')
 const props=defineProps<{viewer:Viewer,frame:WeatherFrame,visible:boolean}>()
 const emit=defineEmits<{state:[layer:keyof LayerState,status:string]}>()
 const v=props.viewer
 const canvas=ref<HTMLCanvasElement>()
-const layers:Partial<Record<'cloud'|'radar',ImageryLayer>>={}
+const layers:Partial<Record<'cloud'|'radar'|'field',ImageryLayer>>={}
+watch([()=>props.frame.lightning,()=>props.visible],([frames,visible],_,cleanup)=>{
+  if(!frames||!visible)return
+  const marks=new Cesium.BillboardCollection({scene:v.scene})
+  const icon=document.createElement('canvas')
+  icon.width=36;icon.height=48
+  const ctx=icon.getContext('2d')!
+  const bolt=new Path2D('M22 3 L5 27 H16 L12 45 L32 19 H21 Z')
+  ctx.strokeStyle='#352147';ctx.lineWidth=5;ctx.lineJoin='round'
+  ctx.stroke(bolt);ctx.fillStyle='#ffec66';ctx.fill(bolt)
+  for(const frame of frames)for(const [x,y] of frame.points){
+    marks.add({position:Cesium.Cartesian3.fromDegrees(x,y,8000),image:icon,
+      scaleByDistance:new Cesium.NearFarScalar(1500000,.5,12000000,.28)})
+  }
+  v.scene.primitives.add(marks)
+  v.scene.requestRender()
+  cleanup(()=>{if(!v.isDestroyed()){v.scene.primitives.remove(marks);v.scene.requestRender()}})
+},{immediate:true})
 const storms=new Cesium.CustomDataSource('Active Hurricanes')
 void v.dataSources.add(storms)
 watch(()=>props.visible,on=>storms.show=on,{immediate:true})
@@ -43,11 +61,37 @@ watch([()=>props.frame.wind,canvas,()=>props.visible,()=>props.frame.retry],asyn
   }catch{if(!job.signal.aborted)emit('state','wind','Нет данных GFS')}
 },{immediate:true})
 
-function remove(kind:'cloud'|'radar'){
+function remove(kind:'cloud'|'radar'|'field'){
   const layer=layers[kind]
   if(layer&&!v.isDestroyed())v.imageryLayers.remove(layer)
   delete layers[kind]
 }
+watch(()=>props.frame.opacity,alpha=>{
+  if(layers.field){layers.field.alpha=alpha??.62;v.scene.requestRender()}
+})
+watch([()=>props.frame.field,()=>props.frame.valid,()=>props.frame.retry],async ([kind,valid],_,cleanup)=>{
+  remove('field')
+  if(!kind||!valid){emit('state','field','');return}
+  const job=new AbortController()
+  cleanup(()=>job.abort())
+  let url=''
+  emit('state','field','Загрузка…')
+  try{
+    const values=new Float32Array(await (await fetchWeather(kind+'?t='+valid,job.signal)).arrayBuffer())
+    if(values.length!==360*181)throw Error()
+    url=URL.createObjectURL(await raster(kind,values))
+    if(job.signal.aborted)return
+    const provider=await Cesium.SingleTileImageryProvider.fromUrl(url,{credit:'NOAA GFS'})
+    if(job.signal.aborted||v.isDestroyed())return
+    layers.field=v.imageryLayers.addImageryProvider(provider)
+    layers.field.alpha=props.frame.opacity??.62
+    if(layers.cloud)v.imageryLayers.raiseToTop(layers.cloud)
+    if(layers.radar)v.imageryLayers.raiseToTop(layers.radar)
+    v.scene.requestRender()
+    emit('state','field','')
+  }catch{if(!job.signal.aborted)emit('state','field','Нет данных GFS')}
+  finally{if(url)URL.revokeObjectURL(url)}
+},{immediate:true})
 for(const kind of ['cloud','radar'] as const){
   watch([()=>props.frame[kind],()=>props.frame.retry],async ([key],_,cleanup)=>{
     if(!key){remove(kind);emit('state',kind,'');return}
@@ -83,7 +127,7 @@ for(const kind of ['cloud','radar'] as const){
   },{immediate:true})
 }
 onBeforeUnmount(()=>{
-  remove('radar');remove('cloud')
+  remove('radar');remove('cloud');remove('field')
   if(!v.isDestroyed())v.dataSources.remove(storms,true)
 })
 </script>

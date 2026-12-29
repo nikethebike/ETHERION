@@ -3,8 +3,18 @@ import {radioIntent,type RadioAction} from './radioIntent'
 import {archiveIntent,type ArchiveQuery} from './earthArchive'
 import {familyFilter} from './satelliteFamilies'
 import {cameraIntent,type CameraAction} from './orbitCameras'
+import type {Field} from './weatherRaster'
+export type EnvironmentLayer=Field|'lightning'|'perimeters'|'contours'
+const environmental=new Map<string,EnvironmentLayer>([
+  ['температуру','temperature'],['карту температуры','temperature'],['погодные поля','temperature'],
+  ['влажность','humidity'],['давление','pressure'],['атмосферное давление','pressure'],
+  ['интенсивность осадков','rain'],['поле осадков','rain'],['молнии','lightning'],
+  ['контуры пожаров','perimeters'],['контуры природных пожаров','perimeters'],
+  ['контуры тепловой карты','contours']
+])
 
 type Intent =
+  | {kind:'environment',layer:EnvironmentLayer,on:boolean}
   | {kind:'airQuality',mode:'local'|'world'|'off'}
   | RadioAction
   | {kind:'archive',query:ArchiveQuery}
@@ -24,6 +34,9 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
   if(query)return {kind:'archive',query}
   const radio=radioIntent(phrase,radioActive)
   if(radio)return radio
+  const env=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(.+?)(?: на карте| на глобусе)?$/)
+  const layer=env&&environmental.get(env[2])
+  if(env&&layer)return {kind:'environment',layer,on:!['скрой','выключи','убери'].includes(env[1])}
   const air=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(?:качество воздуха|индекс качества воздуха|загрязнение воздуха|aqi)( в центре карты| здесь| на карте)?$/)
   if(air)return {kind:'airQuality',mode:['скрой','выключи','убери'].includes(air[1])?'off':
     air[2]&&air[2]!==' на карте'?'local':'world'}

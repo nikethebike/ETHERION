@@ -365,12 +365,13 @@ async function ask(text:string, aloud:boolean) {
     return
   }
   atlas.value?.closeArchive()
-  if(intent.kind==='surface'||intent.kind==='airQuality'){
+  if(intent.kind==='surface'||intent.kind==='airQuality'||intent.kind==='environment'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
     const view=await openAtlas(signal)
     signal.throwIfAborted()
-    dock.value.answer=intent.kind==='airQuality'?view.airCommand(intent.mode):view.surfaceCommand(intent.layer,intent.on)
+    dock.value.answer=intent.kind==='airQuality'?view.airCommand(intent.mode):
+      intent.kind==='environment'?view.environmentCommand(intent.layer,intent.on):view.surfaceCommand(intent.layer,intent.on)
     if(aloud)await speak(dock.value.answer)
     return
   }
@@ -517,7 +518,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-      if(aloud || (!draft.value.trim() && (['airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['environment','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,onMounted,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import type {Viewer} from 'cesium'
+import {contours} from 'd3-contour'
 import {type Sensor,type Port,country,laneText,trafficColors,trafficLevels,roadTime} from './orbitRoads'
 import {fireArea,fireColor,surfaceTime,type Fire,type Signal,type SurfaceFrame} from './orbitSurface'
 declare const Cesium:typeof import('cesium')
@@ -8,6 +9,26 @@ const props=defineProps<{viewer:Viewer,frame:SurfaceFrame}>()
 const emit=defineEmits<{fly:[point:[number,number],height:number]}>()
 const v=props.viewer,C=Cesium.Cartesian3
 const canvas=ref<HTMLCanvasElement>()
+watch(()=>props.frame.borders,(fires,_,cleanup)=>{
+  if(!fires.length)return
+  const layer=new Cesium.CustomDataSource('NIFC · WFIGS')
+  for(const fire of fires){
+    const material=Cesium.Color.fromCssColorString(fire.out?'#aab5bf':'#ff6238')
+    for(const ring of fire.rings){
+      layer.entities.add({name:fire.name,polyline:{
+        positions:ring.map(([x,y])=>C.fromDegrees(x,y)),
+        width:3,clampToGround:true,material
+      }})
+    }
+  }
+  let closed=false
+  function remove(){if(!v.isDestroyed())v.dataSources.remove(layer,true)}
+  cleanup(()=>{closed=true;remove()})
+  void v.dataSources.add(layer).then(()=>{
+    if(closed)remove()
+    else v.scene.requestRender()
+  })
+},{immediate:true})
 type Hit={sensor?:Sensor,ports?:Port[],x:number,y:number,fire?:Fire,signal?:Signal,count:number,power:number}
 const selected=shallowRef<Hit>()
 const hovered=shallowRef<Hit>()
@@ -102,6 +123,7 @@ function globeMask(w:number,h:number){
     return dot<0&&dot*dot>=c*(x*x+y*y+z*z)
   }
 }
+const intensity:number[]=[]
 function density(ctx:CanvasRenderingContext2D,w:number,h:number,spots:Hit[]){
   const scale=Math.max(2,Math.ceil(w/1000))
   glow.width=Math.ceil(w/scale);glow.height=Math.ceil(h/scale)
@@ -115,6 +137,8 @@ function density(ctx:CanvasRenderingContext2D,w:number,h:number,spots:Hit[]){
   g.globalAlpha=1
   const pixels=g.getImageData(0,0,glow.width,glow.height),d=pixels.data
   const inside=globeMask(w,h)
+  const outlines=props.frame.contours
+  if(outlines){intensity.length=glow.width*glow.height;intensity.fill(0)}
   for(let i=0;i<d.length;i+=4){
     const a=d[i+3]/255
     if(!a)continue
@@ -123,10 +147,27 @@ function density(ctx:CanvasRenderingContext2D,w:number,h:number,spots:Hit[]){
       d[i+3]=0
       continue
     }
+    if(outlines)intensity[pixel]=a
     d[i]=255;d[i+1]=Math.max(28,320*a-55);d[i+2]=20+195*a**7;d[i+3]=185*Math.sqrt(a)
   }
   g.putImageData(pixels,0,0)
   ctx.drawImage(glow,0,0,w,h)
+  if(!outlines)return
+  ctx.save()
+  ctx.scale(w/glow.width,h/glow.height)
+  ctx.lineWidth=1.35/scale
+  const bands=contours().size([glow.width,glow.height]).thresholds([.25,.5,.75])(intensity)
+  for(const band of bands){
+    ctx.strokeStyle=band.value===.25?'#ff9654':band.value===.5?'#ffe280':'#fffbe3'
+    ctx.beginPath()
+    for(const polygon of band.coordinates)for(const ring of polygon){
+      ctx.moveTo(ring[0][0],ring[0][1])
+      for(let j=1;j<ring.length;j++)ctx.lineTo(ring[j][0],ring[j][1])
+      ctx.closePath()
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 const pos=new C(),delta=new C(),screen=new Cesium.Cartesian2(),site=new Cesium.Cartographic()

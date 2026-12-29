@@ -4,6 +4,9 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| NOAA GFS и GOES-R GLM | Прогнозные поля и наблюдения вспышек молний | [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) · [GOES](https://registry.opendata.aws/noaa-goes/) |
+| NIFC / WFIGS | Периметры природных пожаров США | [Interagency Perimeters](https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters/FeatureServer/0) |
+| h5py и d3-contour | Чтение GLM и построение изолиний | [h5py](https://github.com/h5py/h5py) · [d3-contour](https://github.com/d3/d3-contour) |
 | Copernicus Atmosphere Monitoring Service (CAMS) через Open-Meteo | Модельные концентрации и AQI | [Air Quality API и атрибуция](https://open-meteo.com/en/docs/air-quality-api) |
 | OpenAQ и поставщики измерений | Наблюдения станций в выбранной области | [Latest API](https://docs.openaq.org/resources/latest) · [Станции и поставщики](https://explore.openaq.org/) |
 | Radio Browser | Метаданные станций и адреса интернет-потоков | [Документация API](https://docs.radio-browser.info/). Права на вещание и логотипы принадлежат правообладателям |

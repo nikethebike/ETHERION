@@ -2,7 +2,7 @@
 import type {UnwrapNestedRefs} from 'vue'
 import {Flame,Layers,TrafficCone,RefreshCw} from '@lucide/vue'
 import RoadControls from './RoadControls.vue'
-import {surfaceTime,type useSurface} from './orbitSurface'
+import {surfaceTime,fireView,type useSurface} from './orbitSurface'
 import type {Point} from './orbit'
 defineProps<{s:UnwrapNestedRefs<ReturnType<typeof useSurface>>,live:boolean}>()
 defineEmits<{fly:[point:Point,height:number]}>()
@@ -14,6 +14,21 @@ defineEmits<{fly:[point:Point,height:number]}>()
       <input type="checkbox" v-model="s.points" aria-label="Пожары"/>
     </label>
     <label><Layers color="#ffbc5c"/>Тепловая карта<input type="checkbox" v-model="s.heat" aria-label="Тепловая карта"/></label>
+    <label><Flame color="#ff8856"/>Контуры пожаров · США<input type="checkbox" v-model="s.perimeters" aria-label="Контуры пожаров"/></label>
+    <div v-if="s.perimeters" class="options">
+      <p v-if="!live">Доступно в режиме «Сейчас»</p>
+      <template v-else>
+        <div class="line"><b>NIFC · WFIGS · {{s.borders.length}}</b><button aria-label="Обновить контуры пожаров" @click="s.loadPerimeters"><RefreshCw/></button></div>
+        <p>До 100 обновлённых периметров за 7 суток. Граница может включать уже выгоревшую площадь. Серым отмечены потушенные пожары.</p>
+        <p v-if="s.perimeterStatus">{{s.perimeterStatus}}</p>
+        <div class="perimeters">
+          <button v-for="(f,i) in s.borders" :key="i" class="goto" @click="$emit('fly',...fireView(f))">
+            {{f.name}} · {{f.acres==null?'—':(f.acres*.404686).toLocaleString('ru',{maximumFractionDigits:1})+' га'}} ↗
+            <small>{{surfaceTime(f.time)}}{{f.out?' · потушен':''}}</small>
+          </button>
+        </div>
+      </template>
+    </div>
     <div v-if="s.active" class="options">
       <div class="line"><a href="https://firms.modaps.eosdis.nasa.gov/active_fire/" target="_blank" rel="noopener noreferrer">NASA FIRMS · VIIRS NOAA-20</a>
         <button aria-label="Обновить FIRMS" @click="s.load"><RefreshCw/></button>
@@ -29,8 +44,9 @@ defineEmits<{fly:[point:Point,height:number]}>()
       <div class="line">Мощность FRP <b>от {{s.minimum}} МВт</b></div>
       <input type="range" min="0" max="500" step="1" :value="s.minimum" aria-label="Минимальная мощность" @change="s.minimum=Number(($event.target as HTMLInputElement).value)"/>
       <label>Высокая достоверность<input type="checkbox" v-model="s.reliable"/></label>
-      <p v-if="s.heat">Свечение показывает концентрацию и мощность термоточек.</p>
-      <p>Спутниковые термоточки могут иметь и другие причины. Границы пожаров не определяются.</p>
+      <label v-if="s.heat">Контуры тепловой карты<input type="checkbox" v-model="s.contours"/></label>
+      <p v-if="s.heat">Изолинии · 25, 50 и 75 % интенсивности свечения. Зависят от масштаба, мощности и плотности точек.</p>
+      <p>Термоточки FIRMS могут иметь другие причины. Площадь пожара по свечению определить нельзя.</p>
       <button class="goto" v-if="s.fires.length" @click="$emit('fly',[s.fires[0][0],s.fires[0][1]],85000)">К максимуму · {{s.fires[0][2]}} МВт ↗</button>
       <p v-else-if="!s.fireStatus">Нет наблюдений в выбранном интервале</p>
     </div>
@@ -64,4 +80,6 @@ input[type=range]{width:100%;accent-color:white;background:linear-gradient(90deg
 .windows button,.goto{border:1px solid #444;border-radius:3px;padding:6px;flex:1}
 .windows{margin:8px 0}
 .goto{width:100%;margin-bottom:5px}
+.perimeters{max-height:180px;overflow:auto;scrollbar-width:thin}
+.perimeters small{display:block;color:#bbb;margin-top:3px}
 </style>

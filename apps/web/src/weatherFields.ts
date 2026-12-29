@@ -1,9 +1,11 @@
 import type {Viewer} from 'cesium'
+import type {Field,LightningFrame} from './weatherRaster'
 declare const Cesium:typeof import('cesium')
 export type StormPoint={geometry:{coordinates:[number,number]},properties:{
   STORMNAME:string,STORMNUM:number,BASIN:string,TAU:number,MAXWIND:number,ADVDATE:string}}
-export type WeatherFrame={wind?:number,cloud?:number,radar?:string,storms?:StormPoint[][],observing?:boolean,retry?:number}
-export type LayerState=Partial<Record<'wind'|'cloud'|'radar',string>>
+export type WeatherFrame={wind?:number,cloud?:number,radar?:string,storms?:StormPoint[][],observing?:boolean,retry?:number,
+  field?:Field,valid?:number,opacity?:number,lightning?:LightningFrame[]}
+export type LayerState=Partial<Record<'wind'|'cloud'|'radar'|'field',string>>
 export async function fetchWeather(path:string,signal:AbortSignal){
   const res=await fetch('/api/orbit/weather/'+path,{headers:{'X-Etherion':'web'},signal})
   if(!res.ok)throw Error('Weather '+res.status)
