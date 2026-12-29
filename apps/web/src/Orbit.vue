@@ -104,6 +104,19 @@ onMounted(()=>window.addEventListener('keydown',visualKey))
 onUnmounted(()=>window.removeEventListener('keydown',visualKey))
 const catalog=ref(false)
 const scroll=ref<HTMLElement>()
+const locationInput=ref<HTMLInputElement>()
+function openVisual(){
+  visualOpen.value=true
+  collapsed.value=false
+}
+async function openLocation(){
+  closeSky()
+  cams.panel=false
+  visualOpen.value=false
+  collapsed.value=false
+  await nextTick()
+  locationInput.value?.focus()
+}
 const icons={space:OrbitIcon,geo:Satellite,seismic:Activity,air:Plane,ships:Ship,city:MapPin}
 watch(catalog,()=>scroll.value?.scrollTo(0,0))
 const localModel=ref(false)
@@ -542,7 +555,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({setVisual,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({openLocation,openVisual,setVisual,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -740,7 +753,7 @@ function move(e:PointerEvent) {
       <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
     </div>
     <OrbitCameraGrid v-if="cams.opened.length" :cams="cams" :now="now" :live="live"/>
-    <div class="voice-dock"><slot/></div>
+    <div class="voice-dock"><slot :location-label="far?(label||'Космос'):coords(center)" :visual-label="visualPresets[visualPreset].name"/></div>
     </div>
     <button v-if="collapsed" class="restore" aria-label="Открыть панель Орбиты" @click="collapsed=false"><PanelRightOpen/></button>
     <section v-show="!collapsed" class="panel" aria-label="Управление Орбитой">
@@ -773,7 +786,7 @@ function move(e:PointerEvent) {
       </div>
       <div v-else class="find">
         <Search/>
-        <input v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
+        <input ref="locationInput" v-model="query" type="search" maxlength="100" aria-label="Найти объект" placeholder="Город, спутник, MMSI…" @keydown.enter="chooseFirst"/>
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
@@ -976,8 +989,8 @@ function move(e:PointerEvent) {
 .scene{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;background:radial-gradient(circle,#16303d 0%,transparent 68%),radial-gradient(#9fb9ce44 .65px,transparent 1px) 0 0/37px 37px}
 .scene svg{position:absolute;width:min(100%,100cqh);aspect-ratio:1;touch-action:none;cursor:grab}
 .multiview .scene{position:absolute;inset:0;visibility:hidden}
-.voice-dock{flex:none;padding:8px 12px 12px;display:flex;justify-content:center;background:#0d0d0d;border-top:1px solid var(--line);z-index:3;min-width:0}
-.voice-dock :deep(.command){position:static;transform:none;width:min(460px,100%);margin:0 auto;flex:none}
+.voice-dock{flex:none;padding:4px 12px 10px;display:flex;justify-content:center;background:#080b0f;z-index:3;min-width:0}
+.voice-dock :deep(.command){width:min(560px,100%);margin:0 auto;flex:none}
 .voice-dock :deep(.console){max-height:min(35cqh,280px);overflow:auto}
 .data-panel{display:flex;flex-direction:column;flex:1;min-height:0}
 .panel-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 var(--gutter) 8px;border-bottom:1px solid var(--line)}

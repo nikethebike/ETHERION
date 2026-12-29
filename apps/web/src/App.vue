@@ -70,7 +70,7 @@ let timer:number
 let player:HTMLAudioElement|undefined
 const opening = ref(false)
 const radio=useRadioPlayer(search,computed(()=>busy.value||opening.value))
-const dockOpen=ref(true)
+const dockOpen=ref(false)
 const dock=ref({question:'',answer:'',steps:[] as string[],stage:''})
 let micAttempt=0
 function beginCommand(question=''){
@@ -601,8 +601,10 @@ async function attach() {
         </div>
       </header>
       <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-error="error" @archive-read="archiveRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
-        <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
-          :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
+        <template #default="{locationLabel,visualLabel}">
+        <CommandDock v-model:open="dockOpen" :location-label="locationLabel" :visual-label="visualLabel" :phase="phase" :opening="opening" :level="voiceLevel"
+          :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop" @location="atlas?.openLocation()" @visual="atlas?.openVisual()"/>
+        </template>
       </Orbit>
       <div v-else-if="voice" class="dashboard">
         <section class="metrics">

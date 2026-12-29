@@ -21,6 +21,15 @@ test('visual presets, right panel and centered command dock',async({page})=>{
   await expect(scene).toHaveCSS('--visual-filter','none')
   await expect(scene).not.toHaveClass(/vignette/)
   const command=page.getByRole('region',{name:'Команды Марка'})
+  await expect(command.getByLabel('Команда Марку')).not.toBeVisible()
+  await command.getByRole('button',{name:'Команды и ответ Марка'}).click()
+  await expect(command.getByLabel('Команда Марку')).toBeVisible()
+  await command.getByRole('button',{name:'Свернуть',exact:true}).click()
+  await expect(command.getByLabel('Команда Марку')).not.toBeVisible()
+  await command.getByRole('button',{name:'Location · поиск места'}).click()
+  await expect(page.getByRole('searchbox',{name:'Найти объект'})).toBeFocused()
+  await command.getByRole('button',{name:'Visual Presets · визуальные режимы'}).click()
+  await expect(panel).toBeVisible()
   const stage=(await page.locator('.stage').boundingBox())!
   const dock=(await command.boundingBox())!
   expect(Math.abs((dock.x+dock.width/2)-(stage.x+stage.width/2))).toBeLessThan(3)
