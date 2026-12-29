@@ -8,8 +8,14 @@ import type {StarFrame} from './useStarlink'
 import {trafficMarkers} from './traffic'
 let vehicles:ReturnType<typeof trafficMarkers>|undefined
 import Space from './Space.vue'
+import OrbitArchive from './OrbitArchive.vue'
+import {mountMap,type Mode,type Language} from './orbitMaps'
+const report=defineModel<number>('report',{required:true})
+const mapStatus=ref('')
 import {mountProjection,type CameraProjection} from './OrbitCameraProjection'
 import OrbitCameraLayer from './OrbitCameraLayer.vue'
+import type {Station as RadioStation} from './useRadioPlayer'
+import OrbitRadioLabels from './OrbitRadioLabels.vue'
 import type {RoadCamera} from './orbitCameras'
 import SurfaceScene from './SurfaceScene.vue'
 import type {SurfaceFrame} from './orbitSurface'
@@ -20,6 +26,8 @@ import {shallowRef} from 'vue'
 import {atlasLayers,type Weather,type Front} from './atlasLayers'
 
 const props=defineProps<{
+  radios:(RadioStation&{point:Point})[],stationId?:string,radioLabels:boolean,radioTrack:string,radioPlaying:boolean
+  mode:Mode,language:Language,archive:boolean
   surface?:SurfaceFrame
   projection?:CameraProjection
   cameras?:RoadCamera[],openCameras:string[]
@@ -29,6 +37,7 @@ const props=defineProps<{
   paused:boolean, online:boolean, clouds:boolean, targets:Target[], selected:string, trail:{fixed:Fixed}[], colors:Record<string,string>, following:boolean
 }>()
 const emit=defineEmits<{
+  tune:[station:RadioStation]
   road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
   surfaceFly:[point:Point,height:number]
   star:[id:string]
@@ -145,15 +154,15 @@ function atmosphere(v:Viewer) {
   }})
   globe.material=material
   const update=()=>{
-    material.uniforms.amount=props.clouds&&!props.frame.observing ? .86 : 0
-    material.uniforms.cityGlow=props.lights?1:0
+    material.uniforms.amount=props.mode==='satellite'&&props.clouds&&!props.frame.observing ? .86 : 0
+    material.uniforms.cityGlow=props.mode==='satellite'&&props.lights?1:0
     v.scene.requestRender()
   }
   update()
   return update
 }
 let refreshClouds:(()=>void)|undefined
-watch(()=>[props.clouds,props.lights,props.frame.observing],()=>refreshClouds?.())
+watch(()=>[props.clouds,props.lights,props.frame.observing,props.mode],()=>refreshClouds?.())
 
 type Arrival=(ok:boolean)=>void
 let travelEnd:Arrival|undefined
@@ -446,6 +455,15 @@ function orbitLine() {
   }})
 }
 watch(()=>props.online,layers)
+watch([mountedViewer,()=>props.mode,()=>props.language,()=>props.online],([v,mode,language,online],_,cleanup)=>{
+  mapStatus.value=''
+  if(!v)return
+  const drawing=online&&mode!=='satellite'
+  v.scene.globe.enableLighting=!drawing
+  if(esri)esri.show=!drawing||mode==='hybrid'
+  if(drawing)cleanup(mountMap(v,mode,language,esri,s=>{mapStatus.value=s}))
+  v.scene.requestRender()
+})
 watch(()=>props.targets,()=>{
   updateMarkers()
   const t=props.targets.find(item=>item.id===props.selected)
@@ -600,14 +618,21 @@ onBeforeUnmount(()=>{
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
   <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <OrbitArchive v-if="mountedViewer&&archive&&!distant" :viewer="mountedViewer" v-model="report"/>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>
   <SurfaceScene v-if="mountedViewer&&online&&surface&&!distant" :viewer="mountedViewer" :frame="surface"
     @fly="(p,h)=>emit('surfaceFly',p,h)"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!projection&&!distant" :viewer="mountedViewer" :stations="cameras"
     :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
+  <OrbitCameraLayer v-if="mountedViewer&&online&&radios.length&&!projection&&!distant" radio :viewer="mountedViewer"
+    :stations="radios" :active="stationId?[stationId]:[]" @pick="emit('tune',$event)" @cluster="(s,h)=>emit('surfaceFly',s.point,h)"
+    v-slot="{pins,size}">
+    <OrbitRadioLabels v-if="radioLabels" :pins="pins" :size="size" :selected="stationId" :track="radioTrack" :playing="radioPlaying"
+      @pick="emit('tune',$event)"/>
+  </OrbitCameraLayer>
   <small v-if="googleVisible" class="google">Google Maps</small>
-  <small v-else-if="!distant" class="source">{{modelStatus || (imagery+terrain+(loading?' · Загрузка…':''))}}</small>
+  <small v-else-if="!distant" class="source">{{modelStatus || mapStatus || ((mode==='map'?'OpenFreeMap':imagery+(mode==='hybrid'?' + OSM':''))+terrain+(loading?' · Загрузка…':''))}}</small>
 </template>
 <style scoped>
 .google{position:absolute;bottom:40px;left:45%;background:#000b;padding:4px 8px;font:500 14px Arial,sans-serif;color:white}

@@ -40,6 +40,7 @@ const title = (chat:Chat)=>chat.messages[0]?.text.slice(0,55) || 'Новый р�
 import CommandDock from './CommandDock.vue'
 import {bodies} from './space'
 import {routeIntent} from './orbitIntent'
+import {useRadioPlayer} from './useRadioPlayer'
 import type {Target} from './orbit'
 const Orbit = defineAsyncComponent(()=>import('./Orbit.vue'))
 const atlas=ref<InstanceType<typeof Orbit>>()
@@ -68,6 +69,7 @@ let endCapture:Awaited<ReturnType<typeof capture>>|undefined
 let timer:number
 let player:HTMLAudioElement|undefined
 const opening = ref(false)
+const radio=useRadioPlayer(search,computed(()=>busy.value||opening.value))
 const dockOpen=ref(true)
 const dock=ref({question:'',answer:'',steps:[] as string[],stage:''})
 let micAttempt=0
@@ -144,6 +146,7 @@ onMounted(()=>{
     if(e.key==='Escape') {
       menu.value=false
       if(busy.value||opening.value) stop()
+      else if(atlas.value?.closeArchive())return
       else if(atlas.value?.far) atlas.value.go('')
       else if(orbit.value) navigate('voice')
     }
@@ -320,13 +323,48 @@ function cameraWarning(message:string){
   dock.value.answer=message
   void run(()=>speak(message))
 }
+function archiveRead(message:string){
+  if(busy.value)return stop()
+  beginCommand('Что изменилось на снимках?')
+  dock.value.answer=message
+  void run(()=>speak(message))
+}
 async function ask(text:string, aloud:boolean) {
   const result=dock.value
   if(orbit.value){
     result.question=text
     result.stage='Думаю'
   }
-  const intent=routeIntent(text,atlas.value?.awaitingCity)
+  const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
+  if(intent.kind==='radio'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    if(search.value)radio.unlock()
+    dock.value.stage='Радио'
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    view.radioPanel()
+    const answer=await radio.command(intent,signal)
+    signal.throwIfAborted()
+    dock.value.answer=answer
+    if(aloud&&answer)await speak(answer)
+    return
+  }
+  if(intent.kind==='archive'){
+    const signal=controller!.signal
+    if(!orbit.value)beginCommand(text)
+    dock.value.stage='Сравниваю снимки'
+    const view=await openAtlas(signal)
+    signal.throwIfAborted()
+    const answer=await view.compareEarth(intent.query,signal)
+    signal.throwIfAborted()
+    if(answer){
+      dock.value.answer=answer
+      await speak(answer)
+    }
+    return
+  }
+  atlas.value?.closeArchive()
   if(intent.kind==='surface'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
@@ -478,8 +516,8 @@ async function mic() {
       signal.throwIfAborted()
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
-      const intent=routeIntent(text,atlas.value?.awaitingCity)
-      if(aloud || (!draft.value.trim() && (['observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
+      if(aloud || (!draft.value.trim() && (['radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -546,13 +584,14 @@ async function attach() {
           <button :aria-pressed="voice && !orbit" @click="navigate('voice')">Голос</button>
           <button :aria-pressed="!voice" @click="navigate('chat')">Чат</button>
           <button :aria-pressed="orbit" @click="navigate('orbit')">Орбита</button>
+          <button v-if="radio.playing" title="Остановить радио" @click="radio.stop()">■ Радио</button>
         </nav>
         <div class="tools" v-if="voice">
           <span>{{search?'Поиск · Сеть':'Поиск · Выкл'}}</span>
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" v-model:online="search" :phase="phase" :speech-error="error" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
+      <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-error="error" @archive-read="archiveRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
         <CommandDock v-model:open="dockOpen" :phase="phase" :opening="opening" :level="voiceLevel"
           :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop"/>
       </Orbit>

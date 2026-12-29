@@ -1,8 +1,12 @@
 import {spaceCommand} from './space'
+import {radioIntent,type RadioAction} from './radioIntent'
+import {archiveIntent,type ArchiveQuery} from './earthArchive'
 import {familyFilter} from './satelliteFamilies'
 import {cameraIntent,type CameraAction} from './orbitCameras'
 
 type Intent =
+  | RadioAction
+  | {kind:'archive',query:ArchiveQuery}
   | {kind:'surface',layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean}
   | {kind:'webcam',action:CameraAction}
   | {kind:'camera',destination:string}
@@ -11,10 +15,14 @@ type Intent =
   | {kind:'city',city:string}
   | {kind:'reference'|'chat'|'restricted'|'cancel'}
 
-export function routeIntent(text:string,awaitingCity=false):Intent{
+export function routeIntent(text:string,awaitingCity=false,radioActive=false):Intent{
   const phrase=text.toLowerCase().replace(/ё/g,'е').replace(/[,.:!?…«»]+/g,' ')
     .replace(/\s+/g,' ').trim().replace(/^(марк|эфирион) /,'')
     .replace(/^пожалуйста | пожалуйста$/g,'')
+  const query=archiveIntent(phrase)
+  if(query)return {kind:'archive',query}
+  const radio=radioIntent(phrase,radioActive)
+  if(radio)return radio
   const roads=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(пробки(?: в мадриде)?|кпп|пограничные переходы|пункты пропуска)(?: на карте)?$/)
   if(roads)return {kind:'surface',layer:roads[2].startsWith('пробки')?'traffic':'borders',
     on:!['скрой','выключи','убери'].includes(roads[1])}

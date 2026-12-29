@@ -27,8 +27,13 @@ export default defineConfig({
         this.emitFile({ type:'asset', fileName:'assets/'+font.split('/')[1]+'-LICENSE.txt',
           source:readFileSync('node_modules/'+font+'/LICENSE', 'utf8') })
       }
+      for (const pkg of ['@mapbox/point-geometry','@mapbox/vector-tile','pbf']) {
+        this.emitFile({type:'asset',fileName:'assets/'+pkg.split('/').pop()+'-LICENSE.txt',
+          source:readFileSync('node_modules/'+pkg+'/LICENSE'+(pkg==='@mapbox/vector-tile'?'.txt':''),'utf8')})
+      }
     }
   }],
   server: { host: '127.0.0.1', port: 5173, strictPort: true,
-    proxy: { '/api': { target: 'http://127.0.0.1:5180', changeOrigin: true } } }
+    proxy: { '/api': { target: 'http://127.0.0.1:5180', changeOrigin: true },
+      '/radio/live/': { target:'http://127.0.0.1:5180', changeOrigin:true } } }
 })

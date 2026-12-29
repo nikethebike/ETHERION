@@ -12,13 +12,58 @@ import {useOrbitCameras} from './useOrbitCameras'
 import type {CameraAction,RoadCamera} from './orbitCameras'
 import {useOrbitRegistry,objectBrief} from './orbitRegistry'
 import type {Brief} from './research'
-const emit=defineEmits<{observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
-defineProps<{phase:string,speechError:string}>()
+const emit=defineEmits<{archiveRead:[message:string],observe:[city:Target],present:[brief:Brief,project:boolean],cameraWarning:[message:string]}>()
+import OrbitRadioPanel from './OrbitRadioPanel.vue'
+import type {RadioPlayer} from './useRadioPlayer'
+const props=defineProps<{phase:string,speechError:string,radio:RadioPlayer}>()
+props.radio.fly=fly
+onUnmounted(()=>{if(props.radio.fly===fly)props.radio.fly=undefined})
+function radioPanel(){
+  closeArchive()
+  closeSky()
+  cams.reset()
+  selected.value=''
+  following.value=catalog.value=collapsed.value=false
+  nextTick(()=>scroll.value?.scrollTo(0,0))
+}
 import {trafficHistory} from './traffic'
 import SkyChart from './SkyChart.vue'
 import {aboveHorizon,civilCatalogue,describeSky,resolveCity,type Observation} from './orbitObserver'
 import {useTimeline} from './useTimeline'
 import Earth from './Earth.vue'
+import EarthArchive from './EarthArchive.vue'
+import type {ArchiveQuery} from './earthArchive'
+const archiveView=ref<InstanceType<typeof EarthArchive>>()
+const archiveCenter=ref<Point>()
+function openArchive(){
+  archiveCenter.value=[...center.value]
+  cams.reset()
+  closeSky()
+  selected.value=''
+  following.value=false
+}
+function closeArchive(){
+  if(!archiveCenter.value)return false
+  archiveCenter.value=undefined
+  return true
+}
+async function compareEarth(query:ArchiveQuery,signal:AbortSignal){
+  if(!online.value)return 'Включите интернет в Орбите для доступа к архиву снимков.'
+  openArchive()
+  await nextTick()
+  signal.throwIfAborted()
+  return archiveView.value?.start(query,signal)??''
+}
+import {languages,modes,type Mode,type Language} from './orbitMaps'
+import {archive} from './orbitArchive'
+const mapMode=ref<Mode>('satellite')
+const language=ref<Language>('ru')
+const showArchive=ref(false)
+const report=ref(-1)
+function toggleArchive(){
+  report.value=-1
+  if(showArchive.value)fly([35.5,49.5],1100000)
+}
 import LaunchCalendar from './LaunchCalendar.vue'
 import SurfaceControls from './SurfaceControls.vue'
 import {useSurface} from './orbitSurface'
@@ -80,6 +125,7 @@ const fallback=ref(false)
 import {categories,cities, fetchLayer, locate, type Point, type Target, type Layer} from './orbit'
 
 const online=defineModel<boolean>('online',{required:true})
+watch(online,value=>{if(!value)closeArchive()})
 const feeds={
   worldair:{title:'Рейсы мира',source:'OpenSky · 2 мин',interval:120},
   sat_weather:{title:categories.sat_weather,source:'CelesTrak · Weather',interval:7200},
@@ -448,7 +494,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -565,6 +611,7 @@ function move(e:PointerEvent) {
 
 <template>
   <div class="orbit" :class="{collapsed,inspecting:!!object}">
+    <EarthArchive v-if="archiveCenter" ref="archiveView" :center="archiveCenter" :phase="phase" :speech-error="speechError" @close="closeArchive" @read="emit('archiveRead',$event)"/>
     <OrbitObjectCard v-if="object&&current" :key="object.id" :object="object" :loading="looking" :partial="partial" :phase="phase"
       @close="selected=''" @refresh="refresh" @missing="missingPhoto"
       @speak="emit('present',objectBrief(object),false)" @project="emit('present',objectBrief(object),true)">
@@ -585,7 +632,10 @@ function move(e:PointerEvent) {
         :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
         :projection="cams.projected&&cams.media&&!cams.expanded?{station:cams.opened[0],media:cams.media,...cams.calibration}:undefined"
         @road="openRoad" @cluster="(c,h)=>fly(c.point,h)"
-        :google-key="googleKey" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
+        :mode="online?mapMode:'satellite'" :language="language" :archive="showArchive" v-model:report="report"
+        :radios="!cams.panel&&!observing?radio.pins:[]" :station-id="radio.current?.id" @tune="s=>{radioPanel();radio.play(s)}"
+        :radio-labels="radio.labels" :radio-track="radio.track" :radio-playing="radio.playing"
+        :google-key="mapMode==='satellite'?googleKey:''" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
         :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
         :trail="trajectory" :following="following" :colors="colors" @select="focus" @manual="following=false"
@@ -724,6 +774,34 @@ function move(e:PointerEvent) {
       </div>
 
       <div v-show="!catalog&&!cams.panel">
+        <OrbitRadioPanel v-if="online" :r="radio" @open="radioPanel();radio.show()"/>
+        <div v-if="!fallback" class="group cartography">
+          <h3><MapPin/>Карта и подписи</h3>
+          <template v-if="online">
+            <div class="choices" aria-label="Вид карты">
+              <button v-for="(title,key) in modes" :key="key" :aria-pressed="mapMode===key" @click="mapMode=key">{{title}}</button>
+            </div>
+            <template v-if="mapMode!=='satellite'">
+              <div class="choices" aria-label="Язык подписей">
+                <button v-for="(title,key) in languages" :key="key" :aria-pressed="language===key" @click="language=key">{{title}}</button>
+              </div>
+              <small><i/> Спорные границы по данным OSM. Улицы и номера домов появляются при приближении.</small>
+            </template>
+            <small v-else>Для подписей поверх снимков выберите «Гибрид».</small>
+          </template>
+          <small v-else>Для карт OpenStreetMap включите интернет.</small>
+          <button v-if="online" class="area" @click="openArchive">Архив снимков · До / После</button>
+          <label><input type="checkbox" v-model="showArchive" @change="toggleArchive"/>Архив ударов · Россия и Украина</label>
+          <template v-if="showArchive">
+            <small>Выборка событий 2022–2023. Метки указывают центры городов. Часы Орбиты на архив не влияют.</small>
+            <div v-for="(entry,i) in archive" :key="entry.date">
+              <button class="entry" :aria-pressed="report===i" @click="report=i;fly(entry.center,320000)">{{entry.city}} · {{entry.date}}</button>
+              <div v-if="report===i" class="info">{{entry.event}} {{entry.equipment}}
+                <a :href="entry.link" target="_blank" rel="noopener noreferrer">{{entry.source}} ↗</a>
+              </div>
+            </div>
+          </template>
+        </div>
         <SurfaceControls v-if="online&&!fallback" :s="surface" :live="live" @fly="fly"/>
         <div v-if="online" class="group">
           <h3>Отслеживание</h3>
@@ -767,7 +845,7 @@ function move(e:PointerEvent) {
         <summary><Building2/>Здания Google 3D Tiles</summary>
         <small>Сначала выберите город. Карта Google Maps использует ключ Map Tiles API из этой вкладки. Запросы могут тарифицироваться.</small>
         <input type="password" v-model="keyInput" autocomplete="off" placeholder="Ключ Map Tiles API" aria-label="Ключ Map Tiles API"/>
-        <button :disabled="!keyInput.trim()" @click="googleKey=keyInput.trim();keyInput='';fly([...center],4600)">Включить 3D здесь</button>
+        <button :disabled="!keyInput.trim()" @click="mapMode='satellite';googleKey=keyInput.trim();keyInput='';fly([...center],4600)">Включить 3D здесь</button>
         <small>{{googleStatus}}</small>
         <button v-if="googleKey" @click="googleKey=''">Отключить и вернуть поиск городов</button>
       </details>
@@ -859,6 +937,15 @@ button[aria-pressed=true],.card b,.card button{color:var(--accent)}
 .find button{font-weight:700;font-size:12px;padding-left:9px;border-left:1px solid #444}
 .find button:enabled{color:var(--accent)}
 .switcher{padding:6px var(--gutter) 0;border-bottom:1px solid var(--line);gap:8px}
+.cartography{display:grid;gap:8px;padding:12px var(--gutter)}
+.cartography label,.cartography h3{display:flex;align-items:center;gap:6px}
+.cartography small,.info{color:#babfc3;line-height:1.55;font-size:11px}
+.cartography i{display:inline-block;width:22px;border-top:2px dashed #ff835f;vertical-align:middle}
+.choices{display:flex;gap:3px;background:#090b0c;padding:3px;border-radius:6px}
+.choices button{flex:1;padding:7px 0;font-size:12px;border-radius:4px}
+.choices button[aria-pressed=true]{color:#111;background:var(--accent);font-weight:800}
+.entry[aria-pressed=true],.info a{color:var(--accent)}
+.info a{display:block}
 .switcher button{white-space:nowrap;font-size:12px}
 .switcher button:disabled{opacity:.45}
 .switcher button{flex:1;font-weight:800;padding:11px 0;border-bottom:2px solid transparent;border-radius:0;color:#aaa}

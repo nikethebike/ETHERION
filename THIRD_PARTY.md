@@ -4,10 +4,16 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Radio Browser | Метаданные станций и адреса интернет-потоков | [Документация API](https://docs.radio-browser.info/). Права на вещание и логотипы принадлежат правообладателям |
+| TRXdeck, Receiverbook, KiwiSDR, Radio-Locator, Shortwave DB, LyngSat | Внешние проигрыватели и каталоги | [WebSDR](https://trxdeck.com/websdr) · [Receiverbook](https://www.receiverbook.de/map) · [KiwiSDR](https://rx.linkfanel.net/) · [Radio-Locator](https://radio-locator.com/) · [Shortwave DB](https://www.shortwavedb.org/) · [LyngSat](https://www.lyngsat.com/freeradio/) |
+| AudD | Опциональное распознавание музыки по фрагменту | [Документация](https://docs.audd.io/) |
+| Microsoft Planetary Computer | Поиск STAC и получение спектральных каналов для сравнения дат | [USGS Landsat Collection 2 Level-2](https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2) · [Copernicus Sentinel-2 L2A](https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a) |
 | Ayuntamiento de Madrid | Дорожные датчики, преобразование координат ETRS89 в WGS84 и группировка | [Данные](https://informo.madrid.es/informo/tmadrid/pm.xml) · [Обозначения](https://datos.madrid.es/dataset/208223-0-trafico-intensidad-tramas/resource/208223-2-trafico-intensidad-tramas/download/208223-2-trafico-intensidad-tramas.pdf) |
 | U.S. Customs and Border Protection и FEMA | Статусы КПП, время ожидания и координаты | [CBP](https://bwt.cbp.gov/) · [FEMA](https://gis.fema.gov/arcgis/rest/services/Partner/BorderPorts_CBP/FeatureServer/0) |
 | NASA FIRMS, NASA LANCE / EOSDIS | Термоточки VIIRS NOAA-20, фильтрация и агрегация на карте | [Данные FIRMS](https://firms.modaps.eosdis.nasa.gov/active_fire/) |
 | © OpenStreetMap contributors | Расположение светофоров через Overpass | [ODbL и атрибуция](https://www.openstreetmap.org/copyright) |
+| [OpenFreeMap](https://openfreemap.org/) · © [OpenMapTiles](https://openmaptiles.org/) | Векторные тайлы и подписи | [© OpenStreetMap contributors · ODbL](https://www.openstreetmap.org/copyright) |
+| @mapbox/vector-tile, @mapbox/point-geometry, pbf | Разбор векторных тайлов в браузере | [Пакеты](apps/web/package-lock.json), лицензии поставляются в dist/assets |
 | Statens vegvesen | Снимки и опубликованные HLS-потоки дорожных камер Норвегии | [Каталог и условия NLOD](https://dataut.vegvesen.no/dataset/webkamera) |
 | Powered by TfL Open Data | Лондонские дорожные камеры JamCam | [Условия TfL](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) |
 | hls.js | Воспроизведение HLS | [Apache 2.0](https://github.com/video-dev/hls.js/blob/master/LICENSE) |
