@@ -18,6 +18,8 @@ import type {Station as RadioStation} from './useRadioPlayer'
 import OrbitRadioLabels from './OrbitRadioLabels.vue'
 import type {RoadCamera} from './orbitCameras'
 import SurfaceScene from './SurfaceScene.vue'
+import FrostJourneyScene from './FrostJourneyScene.vue'
+import type {FrostRoute,FrostFrame} from './frostJourney'
 import AirScene from './AirScene.vue'
 import type {AirQuality} from './orbitAir'
 import type {SurfaceFrame} from './orbitSurface'
@@ -30,6 +32,7 @@ import {atlasLayers,type Weather,type Front} from './atlasLayers'
 const props=defineProps<{
   radios:(RadioStation&{point:Point})[],stationId?:string,radioLabels:boolean,radioTrack:string,radioPlaying:boolean
   mode:Mode,language:Language,archive:boolean
+  frost?:{route:FrostRoute,frame:FrostFrame}
   surface?:SurfaceFrame
   airQuality?:AirQuality
   projection?:CameraProjection
@@ -621,6 +624,7 @@ onBeforeUnmount(()=>{
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
   <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <FrostJourneyScene v-if="mountedViewer&&frost&&!distant" :viewer="mountedViewer" :route="frost.route" :frame="frost.frame"/>
   <OrbitArchive v-if="mountedViewer&&archive&&!distant" :viewer="mountedViewer" v-model="report"/>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>

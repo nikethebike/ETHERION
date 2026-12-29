@@ -1,5 +1,6 @@
 import {spaceCommand} from './space'
 import {visualIntent,type VisualPreset} from './orbitVisual'
+import {frostIntent,type FrostAction} from './frostJourney'
 import {radioIntent,type RadioAction} from './radioIntent'
 import {archiveIntent,type ArchiveQuery} from './earthArchive'
 import {familyFilter} from './satelliteFamilies'
@@ -17,6 +18,7 @@ const environmental=new Map<string,EnvironmentLayer>([
 type Intent =
   | {kind:'environment',layer:EnvironmentLayer,on:boolean}
   | {kind:'visual',preset:VisualPreset}
+  | {kind:'frost',action:FrostAction}
   | {kind:'airQuality',mode:'local'|'world'|'off'}
   | RadioAction
   | {kind:'archive',query:ArchiveQuery}
@@ -34,6 +36,8 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
     .replace(/^пожалуйста | пожалуйста$/g,'')
   const preset=visualIntent(phrase)
   if(preset)return {kind:'visual',preset}
+  const frost=frostIntent(phrase)
+  if(frost)return {kind:'frost',action:frost}
   const query=archiveIntent(phrase)
   if(query)return {kind:'archive',query}
   const radio=radioIntent(phrase,radioActive)

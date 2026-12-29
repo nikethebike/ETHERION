@@ -323,6 +323,12 @@ function cameraWarning(message:string){
   dock.value.answer=message
   void run(()=>speak(message))
 }
+function frostRead(message:string){
+  if(busy.value||opening.value)return
+  beginCommand('Где сейчас Дед Мороз?')
+  dock.value.answer=message
+  void run(()=>speak(message))
+}
 function archiveRead(message:string){
   if(busy.value)return stop()
   beginCommand('Что изменилось на снимках?')
@@ -336,12 +342,12 @@ async function ask(text:string, aloud:boolean) {
     result.stage='Думаю'
   }
   const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-  if(intent.kind==='visual'){
+  if(intent.kind==='visual'||intent.kind==='frost'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
     const view=await openAtlas(signal)
     signal.throwIfAborted()
-    dock.value.answer=view.setVisual(intent.preset)
+    dock.value.answer=intent.kind==='visual'?view.setVisual(intent.preset):view.frostCommand(intent.action)
     if(aloud)await speak(dock.value.answer)
     return
   }
@@ -527,7 +533,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-      if(aloud || (!draft.value.trim() && (['environment','visual','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['environment','frost','visual','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }
@@ -601,7 +607,7 @@ async function attach() {
           <button class="micro" :disabled="opening" @click="mic">{{phase==='listening'?'● Микрофон вкл':busy?'■ Остановить':'○ Микрофон выкл'}}</button>
         </div>
       </header>
-      <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-error="error" @archive-read="archiveRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
+      <Orbit v-if="orbit" ref="atlas" :radio="radio" v-model:online="search" :phase="phase" :speech-busy="busy||opening" :speech-error="error" @archive-read="archiveRead" @frost-read="frostRead" @present="presentObject" @observe="chooseCity" @camera-warning="cameraWarning">
         <template #default="{locationLabel,visualLabel}">
         <CommandDock v-model:open="dockOpen" :location-label="locationLabel" :visual-label="visualLabel" :phase="phase" :opening="opening" :level="voiceLevel"
           :result="dock" :error="error" @submit="submitCommand" @mic="mic" @stop="stop" @location="atlas?.openLocation()" @visual="atlas?.openVisual()"/>
