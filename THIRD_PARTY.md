@@ -4,6 +4,8 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Copernicus Atmosphere Monitoring Service (CAMS) через Open-Meteo | Модельные концентрации и AQI | [Air Quality API и атрибуция](https://open-meteo.com/en/docs/air-quality-api) |
+| OpenAQ и поставщики измерений | Наблюдения станций в выбранной области | [Latest API](https://docs.openaq.org/resources/latest) · [Станции и поставщики](https://explore.openaq.org/) |
 | Radio Browser | Метаданные станций и адреса интернет-потоков | [Документация API](https://docs.radio-browser.info/). Права на вещание и логотипы принадлежат правообладателям |
 | TRXdeck, Receiverbook, KiwiSDR, Radio-Locator, Shortwave DB, LyngSat | Внешние проигрыватели и каталоги | [WebSDR](https://trxdeck.com/websdr) · [Receiverbook](https://www.receiverbook.de/map) · [KiwiSDR](https://rx.linkfanel.net/) · [Radio-Locator](https://radio-locator.com/) · [Shortwave DB](https://www.shortwavedb.org/) · [LyngSat](https://www.lyngsat.com/freeradio/) |
 | AudD | Опциональное распознавание музыки по фрагменту | [Документация](https://docs.audd.io/) |

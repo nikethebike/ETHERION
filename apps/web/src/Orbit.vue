@@ -66,6 +66,8 @@ function toggleArchive(){
 }
 import LaunchCalendar from './LaunchCalendar.vue'
 import SurfaceControls from './SurfaceControls.vue'
+import AirControls from './AirControls.vue'
+import {useAirQuality} from './orbitAir'
 import {useSurface} from './orbitSurface'
 import WeatherControls from './WeatherControls.vue'
 import type {WeatherFrame,LayerState} from './weatherFields'
@@ -153,6 +155,22 @@ watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
 const surface=reactive(useSurface(online,center,now,live))
+const airQuality=useAirQuality(online,live,center)
+function airCommand(mode:'world'|'local'|'off'){
+  if(mode==='off'){
+    airQuality.enabled=false
+    return 'Слой качества воздуха выключен.'
+  }
+  if(!online.value||fallback.value)return 'Для качества воздуха нужны интернет и трёхмерная карта.'
+  if(!live.value)return 'Качество воздуха доступно в режиме «Сейчас».'
+  closeSky()
+  cams.reset()
+  following.value=catalog.value=collapsed.value=false
+  selected.value=''
+  airQuality.focus(mode==='local')
+  nextTick(()=>scroll.value?.scrollTo(0,0))
+  return mode==='local'?'Запрашиваю качество воздуха в центре карты.':'Открываю карту качества воздуха по городам мира.'
+}
 function surfaceCommand(layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean){
   if(!online.value)return 'Включите сеть в Орбите для загрузки данных.'
   if(fallback.value)return 'Для этого слоя нужна трёхмерная карта.'
@@ -494,7 +512,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -629,6 +647,7 @@ function move(e:PointerEvent) {
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC</div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
         :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
+        :air-quality="!cams.projected&&cams.opened.length<2&&!observing?airQuality:undefined"
         :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
         :projection="cams.projected&&cams.media&&!cams.expanded?{station:cams.opened[0],media:cams.media,...cams.calibration}:undefined"
         @road="openRoad" @cluster="(c,h)=>fly(c.point,h)"
@@ -708,7 +727,7 @@ function move(e:PointerEvent) {
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count:0}}/{{keys.length+6}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active):0}}/{{keys.length+7}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
         <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
       </div>
@@ -775,6 +794,7 @@ function move(e:PointerEvent) {
 
       <div v-show="!catalog&&!cams.panel">
         <OrbitRadioPanel v-if="online" :r="radio" @open="radioPanel();radio.show()"/>
+        <AirControls v-if="online&&!fallback" :air="airQuality" :live="live" @fly="fly"/>
         <div v-if="!fallback" class="group cartography">
           <h3><MapPin/>Карта и подписи</h3>
           <template v-if="online">

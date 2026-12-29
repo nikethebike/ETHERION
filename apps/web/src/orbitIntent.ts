@@ -5,6 +5,7 @@ import {familyFilter} from './satelliteFamilies'
 import {cameraIntent,type CameraAction} from './orbitCameras'
 
 type Intent =
+  | {kind:'airQuality',mode:'local'|'world'|'off'}
   | RadioAction
   | {kind:'archive',query:ArchiveQuery}
   | {kind:'surface',layer:'points'|'heat'|'lights'|'traffic'|'borders',on:boolean}
@@ -23,6 +24,9 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
   if(query)return {kind:'archive',query}
   const radio=radioIntent(phrase,radioActive)
   if(radio)return radio
+  const air=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(?:качество воздуха|индекс качества воздуха|загрязнение воздуха|aqi)( в центре карты| здесь| на карте)?$/)
+  if(air)return {kind:'airQuality',mode:['скрой','выключи','убери'].includes(air[1])?'off':
+    air[2]&&air[2]!==' на карте'?'local':'world'}
   const roads=phrase.match(/^(покажи|включи|открой|скрой|выключи|убери) (?:мне )?(?:слой )?(пробки(?: в мадриде)?|кпп|пограничные переходы|пункты пропуска)(?: на карте)?$/)
   if(roads)return {kind:'surface',layer:roads[2].startsWith('пробки')?'traffic':'borders',
     on:!['скрой','выключи','убери'].includes(roads[1])}

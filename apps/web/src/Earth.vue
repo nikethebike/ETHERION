@@ -18,6 +18,8 @@ import type {Station as RadioStation} from './useRadioPlayer'
 import OrbitRadioLabels from './OrbitRadioLabels.vue'
 import type {RoadCamera} from './orbitCameras'
 import SurfaceScene from './SurfaceScene.vue'
+import AirScene from './AirScene.vue'
+import type {AirQuality} from './orbitAir'
 import type {SurfaceFrame} from './orbitSurface'
 import WeatherScene from './WeatherScene.vue'
 import type {WeatherFrame,LayerState} from './weatherFields'
@@ -29,6 +31,7 @@ const props=defineProps<{
   radios:(RadioStation&{point:Point})[],stationId?:string,radioLabels:boolean,radioTrack:string,radioPlaying:boolean
   mode:Mode,language:Language,archive:boolean
   surface?:SurfaceFrame
+  airQuality?:AirQuality
   projection?:CameraProjection
   cameras?:RoadCamera[],openCameras:string[]
   constellation?:StarFrame
@@ -623,6 +626,7 @@ onBeforeUnmount(()=>{
     @state="(key,value)=>emit('weatherState',key,value)"/>
   <SurfaceScene v-if="mountedViewer&&online&&surface&&!distant" :viewer="mountedViewer" :frame="surface"
     @fly="(p,h)=>emit('surfaceFly',p,h)"/>
+  <AirScene v-if="mountedViewer&&online&&airQuality?.active&&!distant" :viewer="mountedViewer" :air="airQuality"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!projection&&!distant" :viewer="mountedViewer" :stations="cameras"
     :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&radios.length&&!projection&&!distant" radio :viewer="mountedViewer"
