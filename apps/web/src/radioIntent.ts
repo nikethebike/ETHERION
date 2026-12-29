@@ -1,9 +1,13 @@
 export type RadioQuery={name?:string,country?:string,genre?:string,city?:string,geo?:string}
-export type RadioAction={kind:'radio',action:'play'|'search'|'resume'|'next'|'prev'|'down'|'up'|'track'|'save'|'timer'|'sdr'|'stop'|'globe',query?:RadioQuery,minutes?:number}
+export type RadioAction={kind:'radio',action:'play'|'search'|'resume'|'next'|'prev'|'down'|'up'|'track'|'save'|'timer'|'sdr'|'stop'|'globe'|'weather'|'weatherStop'|'weatherRepeat',query?:RadioQuery,minutes?:number}
 const countries:Record<string,string>={японск:'JP',американск:'US',российск:'RU',русск:'RU',украинск:'UA',французск:'FR',немецк:'DE',британск:'GB',итальянск:'IT',испанск:'ES',канадск:'CA'}
 const genres:Record<string,string>={джаз:'jazz',рок:'rock',поп:'pop',классическ:'classical',электронн:'electronic',новост:'news',блюз:'blues',метал:'metal'}
 export function radioIntent(text:string,active=false):RadioAction|undefined{
   const phrase=text.replace(/-/g,' ').replace(/(?:какое нибудь|какую нибудь|мне) /g,'')
+  const weather=phrase.match(/^(?:включи|открой|запусти) (?:погодное радио|метеорадио|радио погоды)(?: (?:в |во |для )?(.+))?$/)
+  if(weather)return {kind:'radio',action:'weather',query:weather[1]?{city:weather[1]}:undefined}
+  if(/^(?:выключи|останови) (?:погодное радио|метеорадио|радио погоды)$/.test(phrase))return {kind:'radio',action:'weatherStop'}
+  if(/^(?:повтори сводку погоды|повтори погодную сводку)$/.test(phrase))return {kind:'radio',action:'weatherRepeat'}
   const actions:Record<string,RadioAction['action']>={
     'включи радио':'resume','запусти радио':'resume','выключи радио':'stop','останови радио':'stop',
     'следующая станция':'next','предыдущая станция':'prev','следующая радиостанция':'next',

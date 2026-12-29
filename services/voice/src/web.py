@@ -25,6 +25,7 @@ from .orbit_roads import register_roads
 from .orbit_radio import register_radio
 from .earth_archive import register_archive
 from .orbit_weather import weather_handler
+from .weather_radio import weather_radio_handler
 from .orbit_air import register_air
 from .research import Results, collect, local_show, topic
 from .tts_synthesizer import DEFAULT_PROFILE_ID
@@ -182,6 +183,7 @@ def create_app():
     register_roads(app)
     register_air(app)
     register_radio(app, DATA_DIR / "radio" / "library.sqlite3")
+    app.router.add_get("/api/radio/weather", weather_radio_handler())
     register_archive(app)
     app.router.add_get("/api/orbit/places", places)
     app.router.add_get("/api/orbit/{layer}", orbit_handler())

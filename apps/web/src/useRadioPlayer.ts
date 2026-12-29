@@ -3,10 +3,11 @@ import type {Point} from './orbit'
 import type {RadioAction,RadioQuery} from './radioIntent'
 import {attachStream} from './radioMedia'
 import {radioTuning} from './radioTuning'
+import {useWeatherRadio} from './useWeatherRadio'
 
 export type Station={id:string,name:string,country:string,code:string,region:string,language:string,tags:string,
   point:Point|null,codec:string,bitrate:number,checked:string,favorite?:boolean,played?:number}
-type Tab='catalog'|'favorites'|'history'|'sdr'
+type Tab='catalog'|'favorites'|'history'|'sdr'|'weather'
 const api='/api/radio/'
 async function request<T>(path:string,method='GET',signal?:AbortSignal):Promise<T>{
   const res=await fetch(api+path,{method,signal,headers:{'X-Etherion':'web'}})
@@ -30,6 +31,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   const fly=shallowRef<(p:Point,h:number)=>void>()
   const localTime=(time:number)=>new Date(time).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})
   const labels=ref(true)
+  const weather=useWeatherRadio(online,duck,volume,disconnect)
   let tuning:ReturnType<typeof radioTuning>|undefined
   function endTuning(){
     tuning?.fade()
@@ -131,6 +133,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     logo.value=''
   }
   function stop(){
+    weather.stop()
     disconnect()
     sleep(0)
     status.value='Остановлено'
@@ -157,6 +160,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   async function play(s:Station,signal?:AbortSignal){
     if(!online.value)return false
+    weather.stop()
     unlock()
     const switching=current.value&&current.value.id!==s.id&&(playing.value||session||status.value==='Подключение…')
     disconnect()
@@ -198,6 +202,9 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   async function command(cmd:RadioAction,signal:AbortSignal){
     const action=cmd.action
+    if(action==='weatherStop'){if(weather.active)stop();else weather.stop();return 'Погодное радио выключено.'}
+    if(action==='weatherRepeat'){if(!weather.active)return 'Сначала включите погодное радио.';weather.repeat();return 'Повторяю погодную сводку.'}
+    if(action==='weather'){open.value=true;tab.value='weather';return weather.find(cmd.query?.city||'',signal)}
     if(action==='stop'){stop();return 'Радио выключено.'}
     if(action==='sdr'){await show('sdr');return 'Открыл список приёмников. Выберите веб-плеер.'}
     if(!online.value)return 'Включите сеть для интернет-радио.'
@@ -206,13 +213,15 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
       volume.value=Math.max(0,Math.min(1,volume.value+(action==='up' ? .1 : -.1)))
       return 'Громкость радио '+Math.round(volume.value*100)+' %.'
     }
+    if(action==='save'&&weather.active)return 'Погодное радио всегда доступно в отдельной вкладке.'
     if(action==='save')return current.value&&await library('add')?'Станция в избранном.':'Сначала выберите станцию.'
     if(action==='timer'){
-      if(!playing.value)return 'Сначала включите станцию.'
+      if(!playing.value&&!weather.active)return 'Сначала включите станцию.'
       if(!cmd.minutes||cmd.minutes>1440)return 'Укажите от одной минуты до суток.'
       sleep(cmd.minutes)
       return 'Выключу радио в '+stopAt.value+'.'
     }
+    if(action==='track'&&weather.active)return 'Погодное радио. '+(weather.location?.name||'')+'.'
     if(action==='track')return playing.value?track.value||'Станция не передаёт название композиции.':'Радио выключено.'
     if(action==='next'||action==='prev')await step(action==='next'?1:-1,signal)
     else if(action==='resume'){
@@ -235,7 +244,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   watch(online,v=>{if(!v){searching?.abort();stop();alarm('');open.value=false}})
   onBeforeUnmount(()=>{searching?.abort();stop();alarm('');void context?.close()})
-  return reactive({open,tab,items,filters,loading,search,show,library,favorite,favorites,saved,list,pins,labels,
-    current,notice,track,logo,playing,status,noise,volume,analyser,play,step,stop,sleep,stopAt,alarm,alarmAt,alarmStation,command,fly,unlock})
+  return reactive({weather,open,tab,items,filters,loading,search,show,library,favorite,favorites,saved,list,pins,labels,
+    current,notice,track,logo,playing:computed(()=>playing.value||weather.active),status,noise,volume,analyser,play,step,stop,sleep,stopAt,alarm,alarmAt,alarmStation,command,fly,unlock})
 }
 export type RadioPlayer=ReturnType<typeof useRadioPlayer>
