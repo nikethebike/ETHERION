@@ -26,6 +26,8 @@ from .orbit_radio import register_radio
 from .earth_archive import register_archive
 from .orbit_weather import weather_handler
 from .weather_radio import weather_radio_handler
+from .orbit_world import register_world
+from .orbit_network import register_network
 from .orbit_air import register_air
 from .research import Results, collect, local_show, topic
 from .tts_synthesizer import DEFAULT_PROFILE_ID
@@ -49,8 +51,8 @@ async def local(request, handler):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; "
         "style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: https://kamera.vegvesen.no/public/; "
-        "img-src 'self' data: blob: https://services.arcgisonline.com https://tile.googleapis.com https://tilecache.rainviewer.com https://upload.wikimedia.org https://thumb.wikimedia.org https://t.plnspttrs.net; "
-        "connect-src 'self' blob: https://tiles.openfreemap.org https://kamera.vegvesen.no/public/ https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com https://tilecache.rainviewer.com; "
+        "img-src 'self' data: blob: https://tiles.openrailwaymap.org https://services.arcgisonline.com https://tile.googleapis.com https://tilecache.rainviewer.com https://upload.wikimedia.org https://thumb.wikimedia.org https://t.plnspttrs.net; "
+        "connect-src 'self' blob: https://tiles.openrailwaymap.org https://tiles.openfreemap.org https://kamera.vegvesen.no/public/ https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com https://tilecache.rainviewer.com; "
         "worker-src 'self' blob:; frame-ancestors 'none'"
     )
     return response
@@ -182,6 +184,8 @@ def create_app():
     register_surface(app)
     register_roads(app)
     register_air(app)
+    register_world(app)
+    register_network(app)
     register_radio(app, DATA_DIR / "radio" / "library.sqlite3")
     app.router.add_get("/api/radio/weather", weather_radio_handler())
     register_archive(app)

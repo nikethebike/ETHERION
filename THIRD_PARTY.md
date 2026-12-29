@@ -4,6 +4,17 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| IAEA PRIS и Global Energy Monitor | Годовая выработка по странам и каталог энергоблоков | [PRIS](https://pris-stats.iaea.org/) · [Global Nuclear Power Tracker](https://globalenergymonitor.org/projects/global-nuclear-power-tracker/) |
+| OpenRailwayMap | Железнодорожный слой | [Стиль CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) · [Условия использования](https://wiki.openstreetmap.org/wiki/OpenRailwayMap/API) |
+| © OpenStreetMap contributors | Геоданные путей и выборка площадок в stadiums.json и orbitWorld.ts | [ODbL 1.0](https://www.openstreetmap.org/copyright) · [Overpass](https://overpass-api.de/) |
+| MassDOT / MBTA | Положения пригородных поездов | [GTFS-RT Vehicle Positions](https://github.com/mbta/gtfs-documentation/blob/master/reference/gtfs-realtime.md) |
+| Acácio M, Catry I, Soriano-Redondo A, Silva JP, Atkinson PW, Franco AMA | Выборка GPS двух белых аистов из White Stork Juveniles 2020_part.csv | [Movebank Data Repository](https://doi.org/10.5441/001/1.137cn005) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| KiwiSDR и AetherSDR | Каталог публичных приёмников и приём AM | [Каталог и условия доступа](https://github.com/aethersdr/AetherSDR/blob/main/docs/kiwisdr-public-directory.md) · [KiwiSDR](https://kiwisdr.com/) |
+| TeleGeography | Схематичные трассы кабелей | [Submarine Cable Map](https://www.submarinecablemap.com/) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Google Public Data | Координаты стран, преобразованные в JSON с порядком долгота, широта | [countries.csv](https://developers.google.com/public-data/docs/canonical/countries_csv) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Georgia Tech IODA, RIPE NCC, Cloudflare | Индикаторы доступности и маршрутизации | [IODA](https://api.ioda.inetintel.cc.gatech.edu/v2/) · [RIPEstat](https://stat.ripe.net/) · [Radar](https://radar.cloudflare.com/) |
+| GDELT Project | Ссылки и координаты публикаций | [GDELT 2.0 Events](https://data.gdeltproject.org/gdeltv2/lastupdate.txt) |
+| Google Public DNS | Разрешение домена по запросу | [DNS over HTTPS](https://developers.google.com/speed/public-dns/docs/doh/json) |
 | NOAA GFS и GOES-R GLM | Прогнозные поля и наблюдения вспышек молний | [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) · [GOES](https://registry.opendata.aws/noaa-goes/) |
 | NIFC / WFIGS | Периметры природных пожаров США | [Interagency Perimeters](https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters/FeatureServer/0) |
 | h5py и d3-contour | Чтение GLM и построение изолиний | [h5py](https://github.com/h5py/h5py) · [d3-contour](https://github.com/d3/d3-contour) |

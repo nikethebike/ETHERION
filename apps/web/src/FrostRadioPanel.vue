@@ -21,18 +21,26 @@ const r=props.comms
         <b>{{line.callsign}}</b><span>{{line.text}}</span>
       </div>
     </div>
-    <small>Локальный синтез Марка с эффектом рации. Не реальные авиапереговоры.</small>
+    <small>Марк озвучивает вымышленные переговоры локально.</small>
   </section>
 </template>
 <style scoped>
-.frost-radio{display:grid;gap:8px;padding:9px;border:1px solid #536a73;border-radius:6px;background:#081822;color:#c7e9f4}
-.radio-head,.radio-state,.radio-controls,.radio-controls label,.radio-controls button{display:flex;align-items:center;gap:6px}
-.radio-head div{flex:1;min-width:0}.radio-head b{font:700 12px var(--mono);letter-spacing:.1em;color:#ffdc95}
-.radio-head small{display:block;color:#a6bbc9;font:9px var(--mono);line-height:1.4}.radio-head button{padding:7px;border:1px solid #4f626c;border-radius:4px}
-.radio-state{font:10px/1.5 var(--mono);color:#9db7c2}.radio-state i{width:7px;height:7px;border-radius:50%;background:#60818a}.radio-state i.on{background:#ffcf74;box-shadow:0 0 7px #ffcf74}
-.radio-controls label{flex:1;min-width:0}.radio-controls input{min-width:0;width:100%;accent-color:#ffd389}
-.radio-controls button{border:1px solid #536a73;padding:5px;border-radius:4px;font:10px var(--body)}
-.radio-log{display:grid;gap:5px;max-height:160px;overflow:auto}.radio-log>div{border-left:2px solid #395763;padding:5px 7px;background:#142833;color:#bfd0d8;font:11px/1.45 var(--body)}
-.radio-log b{display:block;font:10px var(--mono);color:#ffdc95;margin-bottom:3px}.radio-log .talking{border-color:#ffdc95;color:#fff}
-.frost-radio>small{font:10px/1.5 var(--body);color:#97b1bf}
+.frost-radio{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.radio-head,.radio-state,.radio-controls,.radio-controls label,button{display:flex;align-items:center;gap:7px}
+.radio-head{color:var(--accent)}
+.radio-head div,.radio-controls label{flex:1;min-width:0}
+.radio-head b{font:700 12px var(--mono);letter-spacing:.06em}
+.radio-head small,.radio-state{display:block;color:var(--muted);font:10px/1.5 var(--mono)}
+button{padding:6px;border:1px solid #333;background:#191919;color:var(--fg);border-radius:3px;font:700 11px var(--body)}
+button:hover{color:var(--accent);border-color:var(--accent)}
+.radio-state{display:flex}
+.radio-state i{width:6px;height:6px;border-radius:50%;background:#666}
+.radio-state i.on{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.radio-controls input{min-width:0;width:100%;accent-color:var(--accent)}
+.radio-log{display:grid;gap:4px;max-height:172px;overflow:auto;scrollbar-width:thin}
+.radio-log>div{border-left:2px solid #444;padding:6px 9px;background:var(--panel);color:#ccc;font:500 12px/1.45 var(--body)}
+.radio-log b{display:block;font:600 10px var(--mono);color:var(--muted);margin-bottom:3px}
+.radio-log .talking{border-color:var(--accent);color:var(--fg)}
+.talking b{color:var(--accent)}
+.frost-radio>small{font:11px/1.5 var(--body);color:var(--muted)}
 </style>

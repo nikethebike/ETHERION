@@ -4,6 +4,8 @@ const countries:Record<string,string>={японск:'JP',американск:'U
 const genres:Record<string,string>={джаз:'jazz',рок:'rock',поп:'pop',классическ:'classical',электронн:'electronic',новост:'news',блюз:'blues',метал:'metal'}
 export function radioIntent(text:string,active=false):RadioAction|undefined{
   const phrase=text.replace(/-/g,' ').replace(/(?:какое нибудь|какую нибудь|мне) /g,'')
+  if(/^(?:покажи|включи|открой) (?:sdr|сдр|киви сдр)(?: (?:приемники|на карте|радио))?$/.test(phrase))return {kind:'radio',action:'sdr'}
+  if(/^(?:выключи|останови) (?:sdr|сдр)$/.test(phrase))return {kind:'radio',action:'stop'}
   const weather=phrase.match(/^(?:включи|открой|запусти) (?:погодное радио|метеорадио|радио погоды)(?: (?:в |во |для )?(.+))?$/)
   if(weather)return {kind:'radio',action:'weather',query:weather[1]?{city:weather[1]}:undefined}
   if(/^(?:выключи|останови) (?:погодное радио|метеорадио|радио погоды)$/.test(phrase))return {kind:'radio',action:'weatherStop'}

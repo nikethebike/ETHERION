@@ -20,6 +20,10 @@ import type {RoadCamera} from './orbitCameras'
 import SurfaceScene from './SurfaceScene.vue'
 import FrostJourneyScene from './FrostJourneyScene.vue'
 import type {FrostRoute,FrostFrame} from './frostJourney'
+import WorldScene from './WorldScene.vue'
+import type {World} from './orbitWorld'
+import NetworkScene from './NetworkScene.vue'
+import type {Connectivity} from './connectivity'
 import AirScene from './AirScene.vue'
 import type {AirQuality} from './orbitAir'
 import type {SurfaceFrame} from './orbitSurface'
@@ -34,6 +38,8 @@ const props=defineProps<{
   mode:Mode,language:Language,archive:boolean
   frost?:{route:FrostRoute,frame:FrostFrame}
   surface?:SurfaceFrame
+  world?:World
+  net?:Connectivity
   airQuality?:AirQuality
   projection?:CameraProjection
   cameras?:RoadCamera[],openCameras:string[]
@@ -75,6 +81,8 @@ function lighting() {
 watch(()=>[props.epoch,props.rate],lighting)
 const sceneTime=()=>viewer?Cesium.JulianDate.toDate(viewer.clock.currentTime).getTime():props.epoch
 const mountedViewer=shallowRef<Viewer>()
+const worldBoxes=shallowRef<{x:number,y:number}[]>([])
+const reserved=shallowRef<{x:number,y:number}[]>([])
 const stars=ref<InstanceType<typeof Space>>()
 const distant=ref(false)
 const modelStatus=ref('')
@@ -630,7 +638,9 @@ onBeforeUnmount(()=>{
     @state="(key,value)=>emit('weatherState',key,value)"/>
   <SurfaceScene v-if="mountedViewer&&online&&surface&&!distant" :viewer="mountedViewer" :frame="surface"
     @fly="(p,h)=>emit('surfaceFly',p,h)"/>
-  <AirScene v-if="mountedViewer&&online&&airQuality?.active&&!distant" :viewer="mountedViewer" :air="airQuality"/>
+  <NetworkScene v-if="mountedViewer&&online&&net&&(net.count||net.trace?.point)&&!distant" :viewer="mountedViewer" :net="net" @reserve="reserved=$event"/>
+  <WorldScene v-if="mountedViewer&&online&&world?.count&&!distant" :viewer="mountedViewer" :world="world" :blocked="reserved" @reserve="worldBoxes=$event"/>
+  <AirScene v-if="mountedViewer&&online&&airQuality?.active&&!distant" :viewer="mountedViewer" :air="airQuality" :blocked="[...reserved,...worldBoxes]"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!projection&&!distant" :viewer="mountedViewer" :stations="cameras"
     :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&radios.length&&!projection&&!distant" radio :viewer="mountedViewer"

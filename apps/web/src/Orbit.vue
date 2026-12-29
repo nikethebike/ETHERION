@@ -75,6 +75,10 @@ function toggleArchive(){
 }
 import LaunchCalendar from './LaunchCalendar.vue'
 import SurfaceControls from './SurfaceControls.vue'
+import WorldControls from './WorldControls.vue'
+import {useWorld} from './orbitWorld'
+import NetworkControls from './NetworkControls.vue'
+import {useConnectivity} from './connectivity'
 import AirControls from './AirControls.vue'
 import {useAirQuality} from './orbitAir'
 import {useSurface} from './orbitSurface'
@@ -253,6 +257,8 @@ watch(catalog,()=>pageSize.value=100)
 const center=ref<Point>([29,9])
 const zoom=ref(1)
 const surface=reactive(useSurface(online,center,now,live))
+const world=useWorld(online,live,center)
+const net=useConnectivity(online,live)
 const airQuality=useAirQuality(online,live,center)
 function environmentCommand(layer:EnvironmentLayer,on:boolean){
   visualOpen.value=false
@@ -710,14 +716,14 @@ watch(current,t=>{
 
 onUnmounted(()=>{timers.forEach(id=>clearInterval(id)); pending.forEach(j=>j.abort())})
 
-const world=atlas as unknown as Topology
-const countries=feature(world,world.objects.countries)
+const topology=atlas as unknown as Topology
+const countries=feature(topology,topology.objects.countries)
 const grid=geoGraticule10()
 const projection=computed(()=>geoOrthographic().translate([300,300]).scale(264*zoom.value)
   .rotate([-center.value[0],-center.value[1]]).clipExtent([[0,0],[600,600]]).precision(.65))
 const path=computed(()=>geoPath(projection.value))
 const land=computed(()=>path.value(countries)||'')
-const net=computed(()=>path.value(grid)||'')
+const gridPath=computed(()=>path.value(grid)||'')
 const marks=computed(()=>targets.value.flatMap(t=>{
   if(geoDistance(t.point,center.value)>Math.PI/2) return []
   const p=projection.value(t.point)
@@ -793,10 +799,12 @@ function move(e:PointerEvent) {
           </feComponentTransfer>
         </filter>
       </defs></svg>
-      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC<br v-if="visualPreset!=='normal'||visualContrast!==100"/><span v-if="visualPreset!=='normal'||visualContrast!==100" class="style-status">{{visualPresets[visualPreset].name}} · цвета условные</span><br v-if="frost.enabled"/><span v-if="frost.enabled" style="color:#ffdc95">НОВОГОДНЯЯ СИМУЛЯЦИЯ</span></div>
+      <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC<br v-if="visualPreset!=='normal'||visualContrast!==100"/><span v-if="visualPreset!=='normal'||visualContrast!==100" class="style-status">{{visualPresets[visualPreset].name}} · цвета условные</span><br v-if="frost.enabled"/><span v-if="frost.enabled" style="color:var(--accent)">НОВОГОДНЯЯ СИМУЛЯЦИЯ</span></div>
       <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
         :frost="frost.enabled?{route:frost.route,frame:frost.frame}:undefined"
         :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
+        :world="!cams.projected&&cams.opened.length<2&&!observing?world:undefined"
+        :net="!cams.projected&&cams.opened.length<2&&!observing?net:undefined"
         :air-quality="!cams.projected&&cams.opened.length<2&&!observing?airQuality:undefined"
         :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
         :projection="cams.projected&&cams.media&&!cams.expanded?{station:cams.opened[0],media:cams.media,...cams.calibration}:undefined"
@@ -826,7 +834,7 @@ function move(e:PointerEvent) {
         </defs>
         <circle cx="300" cy="300" :r="264*zoom" fill="url(#ocean)"/>
         <path :d="land" fill="#466573" stroke="#9bbac6" stroke-width=".58"/>
-        <path :d="net" stroke="#bce9ff" stroke-opacity=".22" fill="none" stroke-width=".6"/>
+        <path :d="gridPath" stroke="#bce9ff" stroke-opacity=".22" fill="none" stroke-width=".6"/>
         <circle cx="300" cy="300" :r="264*zoom" fill="url(#limb)" stroke="#93d4ec"/>
         <circle v-if="zoom===1" cx="300" cy="300" r="278" fill="none" stroke="#99baca" stroke-dasharray="1 9" stroke-width="5"/>
         <path :d="trail" fill="none" stroke="#fff300" stroke-dasharray="4 4"/>
@@ -892,7 +900,7 @@ function move(e:PointerEvent) {
         <button :disabled="query.trim().length<2" @click="catalog=true;search()">Города</button>
       </div>
       <div v-if="!observing" class="switcher">
-        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active):0}}/{{keys.length+8}}</span></button>
+        <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active)+net.count+world.count:0}}/{{keys.length+19}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
         <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
       </div>
@@ -961,6 +969,8 @@ function move(e:PointerEvent) {
 
       <div v-show="!catalog&&!cams.panel">
         <OrbitRadioPanel v-if="online" :r="radio" @open="radioPanel();radio.show()"/>
+        <WorldControls v-if="online&&!fallback" :world="world" :live="live" @fly="fly"/>
+        <NetworkControls v-if="online&&!fallback" :net="net" :live="live" @fly="fly"/>
         <AirControls v-if="online&&!fallback" :air="airQuality" :live="live" @fly="fly"/>
         <div v-if="!fallback" class="group cartography">
           <h3><MapPin/>Карта и подписи</h3>
@@ -1093,7 +1103,7 @@ function move(e:PointerEvent) {
 .scene{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;background:radial-gradient(circle,#16303d 0%,transparent 68%),radial-gradient(#9fb9ce44 .65px,transparent 1px) 0 0/37px 37px}
 .scene svg{position:absolute;width:min(100%,100cqh);aspect-ratio:1;touch-action:none;cursor:grab}
 .multiview .scene{position:absolute;inset:0;visibility:hidden}
-.voice-dock{flex:none;padding:4px 12px 10px;display:flex;justify-content:center;background:#080b0f;z-index:3;min-width:0}
+.voice-dock{flex:none;padding:4px 12px 10px;display:flex;justify-content:center;background:var(--bg);z-index:3;min-width:0}
 .voice-dock :deep(.command){width:min(560px,100%);margin:0 auto;flex:none}
 .voice-dock :deep(.console){max-height:min(35cqh,280px);overflow:auto}
 .data-panel{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -1116,7 +1126,7 @@ function move(e:PointerEvent) {
 .style-status{font-size:10px;color:#ddd}
 .position,.controls{bottom:14px}
 .controls{right:14px;display:flex;gap:4px}
-.controls button{background:#12191fdf;border:1px solid #33434b;padding:6px 11px}
+.controls button{background:#101010ed;border:1px solid #444;padding:6px 11px}
 button[aria-pressed=true],.card b,.card button{color:var(--accent)}
 .orbit.collapsed{grid-template-columns:1fr;grid-template-rows:1fr}
 .restore{position:absolute;right:14px;top:50px;z-index:2;background:#101010;border:1px solid #444;padding:10px;color:var(--accent)}
@@ -1231,5 +1241,8 @@ small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
 @media(max-width:800px) and (min-height:561px){
   .orbit:not(.collapsed){grid-template-rows:62% 38%}
   .orbit.inspecting .intel{inset:62% 0 0;width:100%;border-top:1px solid var(--line)}
+}
+@container (min-width:960px) and (min-height:580px){
+  .stage:not(.multiview)>.voice-dock{position:absolute;inset:auto 0 0;background:none;pointer-events:none}
 }
 </style>

@@ -27,12 +27,12 @@ onMounted(()=>{
   const e=source.entities
   e.add({polyline:{
     positions:props.route.stops.map(s=>coordinate(s.point)),width:2,
-    material:new C.PolylineDashMaterialProperty({color:C.Color.fromCssColorString('#83c8e999'),dashLength:18}),
+    material:new C.PolylineDashMaterialProperty({color:C.Color.fromCssColorString('#ffffffaa'),dashLength:18}),
     arcType:C.ArcType.GEODESIC
   }})
-  trail=e.add({polyline:{positions:[],width:3,material:C.Color.fromCssColorString('#ffcf70'),arcType:C.ArcType.GEODESIC}})
+  trail=e.add({polyline:{positions:[],width:3,material:C.Color.fromCssColorString('#fff300'),arcType:C.ArcType.GEODESIC}})
   for(const stop of props.route.stops.filter(s=>s.kind!=='arrival')){
-    e.add({position:coordinate(stop.point,5000),point:{pixelSize:stop.kind==='departure'?9:5,color:C.Color.fromCssColorString('#b8ecff'),outlineColor:C.Color.fromCssColorString('#234454'),outlineWidth:1}})
+    e.add({position:coordinate(stop.point,5000),point:{pixelSize:stop.kind==='departure'?9:5,color:C.Color.fromCssColorString('#ffffff'),outlineColor:C.Color.fromCssColorString('#111111'),outlineWidth:1}})
   }
   sleigh=e.add({
     name:'Дед Мороз · праздничная симуляция',
@@ -41,10 +41,10 @@ onMounted(()=>{
       uri:'/assets/models/frost-sleigh.glb',scale:1,minimumPixelSize:90,maximumScale:22000,
       distanceDisplayCondition:new C.DistanceDisplayCondition(0,3500000)
     },
-    point:{pixelSize:12,color:C.Color.fromCssColorString('#ffce74'),outlineColor:C.Color.WHITE,outlineWidth:2,
+    point:{pixelSize:12,color:C.Color.fromCssColorString('#fff300'),outlineColor:C.Color.WHITE,outlineWidth:2,
       distanceDisplayCondition:new C.DistanceDisplayCondition(3500000,Number.MAX_VALUE)},
-    label:{text:'✦ ДЕД МОРОЗ · СИМУЛЯЦИЯ',font:'600 12px monospace',fillColor:C.Color.fromCssColorString('#ffe0a2'),
-      showBackground:true,backgroundColor:C.Color.fromCssColorString('#102436de'),
+    label:{text:'✦ ДЕД МОРОЗ · СИМУЛЯЦИЯ',font:'600 12px monospace',fillColor:C.Color.fromCssColorString('#fff300'),
+      showBackground:true,backgroundColor:C.Color.fromCssColorString('#0d0d0def'),
       pixelOffset:new C.Cartesian2(0,-45),horizontalOrigin:C.HorizontalOrigin.CENTER}
   })
   const mounted=source

@@ -14,6 +14,7 @@ from PIL import Image
 from .orbit_camera_cache import CameraCache
 from .radio_browser import search, tls
 from .radio_library import library
+from .radio_sdr import register_sdr
 from .radio_stream import chunks, upstream
 
 FAILURES = (aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError, asyncio.IncompleteReadError)
@@ -138,6 +139,7 @@ def register_radio(app, path):
         except (*FAILURES, Image.DecompressionBombError):
             raise web.HTTPNotFound()
 
+    register_sdr(app)
     app.router.add_get("/api/radio/search", find)
     app.router.add_get("/api/radio/recognition", recognition)
     app.router.add_post("/api/radio/recognition", recognition)

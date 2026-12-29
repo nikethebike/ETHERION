@@ -1,0 +1,110 @@
+[
+  {
+    "name": "Estadio Banorte (Estadio Azteca)",
+    "point": [
+      -99.1504753,
+      19.3029359
+    ],
+    "capacity": "83264",
+    "url": "https://www.openstreetmap.org/way/4758704"
+  },
+  {
+    "name": "Fortuna Arena",
+    "point": [
+      14.4715047,
+      50.0674462
+    ],
+    "capacity": "19370",
+    "url": "https://www.openstreetmap.org/way/4882812"
+  },
+  {
+    "name": "Yankee Stadium",
+    "point": [
+      -73.9264973,
+      40.829616
+    ],
+    "capacity": null,
+    "url": "https://www.openstreetmap.org/way/24801630"
+  },
+  {
+    "name": "Спотифа́й Камп Ноу",
+    "point": [
+      2.1228105,
+      41.3808857
+    ],
+    "capacity": "99354",
+    "url": "https://www.openstreetmap.org/way/34607291"
+  },
+  {
+    "name": "Стад де франс",
+    "point": [
+      2.3601316,
+      48.9244699
+    ],
+    "capacity": "81338",
+    "url": "https://www.openstreetmap.org/way/64003104"
+  },
+  {
+    "name": "Мельбурн Крикет Граунд",
+    "point": [
+      144.983206,
+      -37.8199278
+    ],
+    "capacity": null,
+    "url": "https://www.openstreetmap.org/way/210337258"
+  },
+  {
+    "name": "Bernabéu",
+    "point": [
+      -3.6882119,
+      40.4530443
+    ],
+    "capacity": null,
+    "url": "https://www.openstreetmap.org/way/1507411898"
+  },
+  {
+    "name": "Большая спортивная арена",
+    "point": [
+      37.5537655,
+      55.7157285
+    ],
+    "capacity": null,
+    "url": "https://www.openstreetmap.org/relation/162802"
+  },
+  {
+    "name": "Стадион Джорналисты Марио Филью",
+    "point": [
+      -43.2301897,
+      -22.9121551
+    ],
+    "capacity": "78838",
+    "url": "https://www.openstreetmap.org/relation/4587734"
+  },
+  {
+    "name": "Газпром Арена",
+    "point": [
+      30.2210018,
+      59.9723831
+    ],
+    "capacity": "68134",
+    "url": "https://www.openstreetmap.org/relation/8841754"
+  },
+  {
+    "name": "MUFGスタジアム",
+    "point": [
+      139.7145459,
+      35.6778206
+    ],
+    "capacity": "67750",
+    "url": "https://www.openstreetmap.org/relation/10071391"
+  },
+  {
+    "name": "Уэмбли",
+    "point": [
+      -0.2796038,
+      51.5560663
+    ],
+    "capacity": null,
+    "url": "https://www.openstreetmap.org/relation/12942436"
+  }
+]

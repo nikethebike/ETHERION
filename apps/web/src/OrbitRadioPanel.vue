@@ -12,6 +12,7 @@ const genres=computed(()=>[...new Set(props.r.favorites.flatMap(f=>f.tags.split(
 const local=(s:Station)=>[s.country,s.region].filter(Boolean).join(' · ')
 const quality=(s:Station)=>[s.codec,s.bitrate?s.bitrate+' кбит/с':''].filter(Boolean).join(' · ')
 const active=computed(()=>props.r.current)
+const canStop=computed(()=>props.r.playing&&!props.r.status.includes('▶')||props.r.status==='Подключение…')
 const catalogs=[
   ['FM и AM · Radio-Locator','https://radio-locator.com/'],
   ['Международное вещание · расписания','https://www.shortwavedb.org/'],
@@ -29,14 +30,14 @@ const catalogs=[
         <div class="flex">
           <img v-if="r.logo" :src="r.logo" alt=""/><Radio v-else/>
           <div class="identity"><b>{{active.name}}</b><small>{{local(active)}} · {{quality(active)}}</small></div>
-          <button :aria-pressed="r.favorite(active)" aria-label="В избранное" @click="r.library(r.favorite(active)?'remove':'add',active)"><Star :fill="r.favorite(active)?'currentColor':'none'"/></button>
+          <button v-if="!active.sdr" :aria-pressed="r.favorite(active)" aria-label="В избранное" @click="r.library(r.favorite(active)?'remove':'add',active)"><Star :fill="r.favorite(active)?'currentColor':'none'"/></button>
         </div>
-        <small role="status">{{r.status}} · интернет-поток</small>
+        <small role="status">{{r.status}} · {{active.sdr?'SDR':'интернет-поток'}}</small>
         <div v-if="r.track">{{r.track}}</div>
         <OrbitRadioSpectrum v-if="r.playing&&r.analyser" :node="r.analyser"/>
         <div class="flex">
           <button aria-label="Предыдущая станция" @click="r.step(-1)"><SkipBack/></button>
-          <button class="primary" :aria-label="r.playing&&!r.status.includes('▶')?'Остановить радио':'Включить радио'" @click="r.playing&&!r.status.includes('▶')?r.stop():r.play(active)"><Square v-if="r.playing&&!r.status.includes('▶')"/><Play v-else/></button>
+          <button class="primary" :aria-label="canStop?'Остановить радио':'Включить радио'" @click="canStop?r.stop():r.play(active)"><Square v-if="canStop"/><Play v-else/></button>
           <button aria-label="Следующая станция" @click="r.step(1)"><SkipForward/></button>
           <input type="range" min="0" max="1" step=".01" v-model.number="r.volume" aria-label="Громкость радио"/>
           <small>{{Math.round(r.volume*100)}}%</small>
@@ -74,9 +75,26 @@ const catalogs=[
         <a href="https://meteoinfo.ru/hazardsbull/" target="_blank" rel="noopener noreferrer">Официальные предупреждения России: Гидрометцентр ↗</a>
       </template>
       <template v-else-if="r.tab==='sdr'">
-        <small>Эфирные приёмники и справочники открываются на сайтах операторов. Интернет-поток не подтверждает приём на FM или AM.</small>
-        <a v-for="[label,url] in catalogs" :key="url" :href="url" target="_blank" rel="noopener noreferrer">{{label}} ↗</a>
-        <small>Локальный USB SDR пока не подключён.</small>
+        <div class="sdr-title"><b>KiwiSDR · AM</b><small>На карте · {{r.pins.length}}</small></div>
+        <small>Точки показывают места приёма. Выберите частоту и нажмите на приёмник. Оператор увидит ваш IP. Некоторые соединения без шифрования.</small>
+        <form class="dial" @submit.prevent="active?.sdr&&r.play(active)">
+          <label>AM<input type="number" min="150" max="30000" step="1" required v-model.number="r.khz" aria-label="Частота SDR в кГц"/>кГц</label>
+          <button type="submit" class="primary" :disabled="!active?.sdr">Настроить</button>
+        </form>
+        <div class="flex bands"><button v-for="f in [999,5000,10000,15000]" :key="f" :aria-pressed="r.khz===f" @click="r.khz=f">{{f}}</button></div>
+        <input type="search" v-model="r.sdrQuery" placeholder="Название или место приёма" aria-label="Найти приёмник SDR"/>
+        <small v-if="r.sdrStatus" role="status">{{r.sdrStatus}}</small>
+        <div class="results">
+          <button v-for="s in r.list" :key="s.id" :aria-pressed="active?.id===s.id" @click="r.play(s)">
+            ◉ {{s.name}}<small>{{s.country}} · {{s.sdr?.low}}–{{s.sdr?.high}} кГц</small>
+            <small>Занято по каталогу · {{s.sdr?.users}} / {{s.sdr?.capacity}}</small>
+          </button>
+        </div>
+        <small>Доступность меняется. На свободной частоте может быть слышен только шум.</small>
+        <a href="https://github.com/aethersdr/AetherSDR/blob/main/docs/kiwisdr-public-directory.md" target="_blank" rel="noopener noreferrer">Каталог KiwiSDR · AetherSDR ↗</a>
+        <details><summary>Другие карты и справочники</summary>
+          <a v-for="[label,url] in catalogs" :key="url" :href="url" target="_blank" rel="noopener noreferrer">{{label}} ↗</a>
+        </details>
       </template>
       <template v-else>
         <form v-if="r.tab==='catalog'" @submit.prevent="r.search({...r.filters})">
@@ -129,4 +147,10 @@ small,a{display:block;color:#aab1b5;font-size:11px;line-height:1.55}
 summary{cursor:pointer}
 .results{max-height:300px;overflow:auto;scrollbar-width:thin}
 .results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid #2a2a2a}
+.sdr-title{display:flex;justify-content:space-between;color:var(--accent);font:600 12px var(--mono);margin-top:5px}
+.radio .dial{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.dial label{font:11px var(--mono)}
+.dial input{font:600 15px var(--mono);color:var(--accent)}
+.bands button{flex:1;font:11px var(--mono)}
+.radio button:disabled{opacity:.45;cursor:default}
 </style>

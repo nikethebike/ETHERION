@@ -1,12 +1,13 @@
 import {computed,onBeforeUnmount,reactive,ref,shallowRef,watch,type Ref} from 'vue'
 import type {Point} from './orbit'
 import type {RadioAction,RadioQuery} from './radioIntent'
+import {kiwiAudio} from './kiwiAudio'
 import {attachStream} from './radioMedia'
 import {radioTuning} from './radioTuning'
 import {useWeatherRadio} from './useWeatherRadio'
 
 export type Station={id:string,name:string,country:string,code:string,region:string,language:string,tags:string,
-  point:Point|null,codec:string,bitrate:number,checked:string,favorite?:boolean,played?:number}
+  point:Point|null,codec:string,bitrate:number,checked:string,sdr?:{low:number,high:number,users:number,capacity:number},favorite?:boolean,played?:number}
 type Tab='catalog'|'favorites'|'history'|'sdr'|'weather'
 const api='/api/radio/'
 async function request<T>(path:string,method='GET',signal?:AbortSignal):Promise<T>{
@@ -22,7 +23,13 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   const status=ref(''),notice=ref(''),playing=ref(false),track=ref(''),logo=ref(''),loading=ref(false)
   const filters=reactive({country:'',name:'',city:'',genre:''})
   const favorites=computed(()=>saved.value.filter(s=>s.favorite))
-  const list=computed(()=>tab.value==='favorites'?favorites.value:tab.value==='history'?saved.value.filter(s=>s.played):tab.value==='catalog'?items.value:[])
+  const receivers=shallowRef<Station[]>([]),sdrQuery=ref(''),khz=ref(10000),sdrStatus=ref('')
+  let kiwi:ReturnType<typeof kiwiAudio>|undefined,directory:AbortController|undefined
+  const filtered=computed(()=>{
+    const q=sdrQuery.value.toLowerCase().trim()
+    return receivers.value.filter(s=>(s.name+' '+s.country).toLowerCase().includes(q))
+  })
+  const list=computed(()=>tab.value==='sdr'?filtered.value:tab.value==='favorites'?favorites.value:tab.value==='history'?saved.value.filter(s=>s.played):tab.value==='catalog'?items.value:[])
   const pins=computed(()=>open.value&&online.value?list.value.filter((s):s is Station&{point:Point}=>!!s.point):[])
   const analyser=shallowRef<AnalyserNode>()
   let context:AudioContext|undefined,session='',sequence=0,recorded=false
@@ -41,6 +48,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   watch([volume,duck],()=>{
     audio.volume=volume.value*(duck.value ? .14 : 1)
     tuning?.level(audio.volume)
+    kiwi?.level(audio.volume)
   },{immediate:true})
   function unlock(){
     try{
@@ -87,6 +95,19 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   async function show(mode:Tab='catalog'){
     open.value=true
     tab.value=mode
+    if(mode==='sdr'){
+      if(!online.value||directory)return
+      const {signal}=directory=new AbortController()
+      sdrStatus.value='Загрузка KiwiSDR…'
+      try{
+        const rows=await request<Station[]>('sdr','GET',signal)
+        if(signal.aborted)return
+        receivers.value=rows
+        sdrStatus.value=''
+      }catch{if(!signal.aborted)sdrStatus.value='Каталог KiwiSDR недоступен. Повторите позже.'}
+      finally{directory=undefined}
+      return
+    }
     void library()
     if(mode==='catalog'&&!items.value.length&&!loading.value)await search({geo:'1'})
   }
@@ -121,6 +142,8 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     endTuning()
     ++sequence
     clearTimeout(startup)
+    kiwi?.close()
+    kiwi=undefined
     release()
     release=()=>{}
     clearInterval(polling)
@@ -160,9 +183,13 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   async function play(s:Station,signal?:AbortSignal){
     if(!online.value)return false
+    if(s.sdr&&(!Number.isInteger(khz.value)||khz.value<s.sdr.low||khz.value>s.sdr.high)){
+      sdrStatus.value='Для этого приёмника выберите '+s.sdr.low+'–'+s.sdr.high+' кГц.'
+      return false
+    }
     weather.stop()
     unlock()
-    const switching=current.value&&current.value.id!==s.id&&(playing.value||session||status.value==='Подключение…')
+    const switching=current.value&&(current.value.id!==s.id||s.sdr)&&(playing.value||session||status.value==='Подключение…')
     disconnect()
     if(switching&&noise.value&&context&&context.state!=='closed')tuning=radioTuning(context,audio.volume)
     current.value=s
@@ -170,6 +197,26 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     status.value='Подключение…'
     if(s.point)fly.value?.(s.point,145000)
     try{
+      if(s.sdr){
+        if(!context||!analyser.value)throw Error()
+        sdrStatus.value=''
+        const frequency=khz.value
+        const failure=()=>{
+          if(id!==sequence)return
+          disconnect()
+          status.value='Приёмник занят или связь прервана. Выберите другой.'
+        }
+        kiwi=kiwiAudio(context,analyser.value,api+'sdr/'+s.id+'?khz='+frequency,audio.volume,()=>{
+          if(id!==sequence)return
+          endTuning()
+          clearTimeout(startup)
+          track.value='AM · '+frequency+' кГц'
+          status.value=context?.state==='suspended'?'Нажмите ▶ для звука':'В эфире'
+          playing.value=true
+        },failure)
+        startup=window.setTimeout(failure,28000)
+        return true
+      }
       const res=await request<{token:string,logo:boolean}>('prepare/'+s.id,'POST',signal)
       if(sequence!==id||signal?.aborted)return false
       session=res.token
@@ -206,9 +253,13 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     if(action==='weatherRepeat'){if(!weather.active)return 'Сначала включите погодное радио.';weather.repeat();return 'Повторяю погодную сводку.'}
     if(action==='weather'){open.value=true;tab.value='weather';return weather.find(cmd.query?.city||'',signal)}
     if(action==='stop'){stop();return 'Радио выключено.'}
-    if(action==='sdr'){await show('sdr');return 'Открыл список приёмников. Выберите веб-плеер.'}
     if(!online.value)return 'Включите сеть для интернет-радио.'
     open.value=true
+    if(action==='sdr'){
+      await show('sdr')
+      return sdrStatus.value||'На карте приёмники KiwiSDR. Задайте частоту и выберите точку для прослушивания.'
+    }
+    if(action==='save'&&current.value?.sdr&&!weather.active)return 'В избранное можно добавить станции интернет-радио.'
     if(action==='up'||action==='down'){
       volume.value=Math.max(0,Math.min(1,volume.value+(action==='up' ? .1 : -.1)))
       return 'Громкость радио '+Math.round(volume.value*100)+' %.'
@@ -242,9 +293,9 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     }
     return playing.value?'Включаю '+current.value?.name+', сэр.':status.value||'Выберите станцию.'
   }
-  watch(online,v=>{if(!v){searching?.abort();stop();alarm('');open.value=false}})
-  onBeforeUnmount(()=>{searching?.abort();stop();alarm('');void context?.close()})
-  return reactive({weather,open,tab,items,filters,loading,search,show,library,favorite,favorites,saved,list,pins,labels,
+  watch(online,v=>{if(!v){searching?.abort();directory?.abort();stop();alarm('');open.value=false}})
+  onBeforeUnmount(()=>{searching?.abort();directory?.abort();stop();alarm('');void context?.close()})
+  return reactive({khz,sdrQuery,sdrStatus,weather,open,tab,items,filters,loading,search,show,library,favorite,favorites,saved,list,pins,labels,
     current,notice,track,logo,playing:computed(()=>playing.value||weather.active),status,noise,volume,analyser,play,step,stop,sleep,stopAt,alarm,alarmAt,alarmStation,command,fly,unlock})
 }
 export type RadioPlayer=ReturnType<typeof useRadioPlayer>

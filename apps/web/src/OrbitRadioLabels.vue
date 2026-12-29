@@ -35,9 +35,10 @@ const group=computed(()=>expanded.value?labels.value.find(b=>matches(b.pin,expan
 watch(group,b=>{if(!b)expanded.value=''})
 function pick(s:Station){
   expanded.value=''
-  if(!props.playing||s.id!==props.selected)emit('pick',s)
+  if(s.sdr||!props.playing||s.id!==props.selected)emit('pick',s)
 }
 function describe(s:Station){
+  if(s.sdr)return 'SDR · '+s.sdr.low+'–'+s.sdr.high+' кГц'
   return [s.code||s.country,s.codec,s.bitrate?s.bitrate+' кбит/с':''].filter(Boolean).join(' · ')
 }
 </script>
