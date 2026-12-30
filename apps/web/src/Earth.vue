@@ -3,7 +3,7 @@ import {onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import type {Viewer,ImageryLayer,Entity} from 'cesium'
 import {locate,type Target,type Point,type Fixed} from './orbit'
 import {symbolUrl,targetSymbol} from './mapSymbols'
-import {stationController} from './station'
+import {stationController,type SatelliteView} from './station'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import type {StarFrame} from './useStarlink'
 import {trafficMarkers} from './traffic'
@@ -54,6 +54,7 @@ const emit=defineEmits<{
   location:[point:Point,height:number]
   tune:[station:RadioStation]
   road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
+  onboard:[mode?:SatelliteView,zoom?:number]
   surfaceFly:[point:Point,height:number]
   star:[id:string]
   weatherState:[key:keyof LayerState,value:string]
@@ -89,6 +90,7 @@ const reserved=shallowRef<{x:number,y:number}[]>([])
 const stars=ref<InstanceType<typeof Space>>()
 const distant=ref(false)
 const modelStatus=ref('')
+const onboard=shallowRef<SatelliteView>()
 let station:ReturnType<typeof stationController>|undefined
 let travel=0
 let arrival=''
@@ -320,7 +322,7 @@ function move(point:Point,height:number,duration:number,tilt=false,finish?:Arriv
   viewer.camera.flyTo({destination,orientation,duration:seconds,complete:()=>{done();finish?.(true)},cancel:()=>{done();finish?.(false)},
     pitchAdjustHeight:100000,easingFunction:Cesium.EasingFunction.QUINTIC_IN_OUT})
 }
-function focus(t:Target,track=false,localModel=false) {
+function focus(t:Target,track=false,localModel=false,mode?:SatelliteView) {
   if(!viewer || (track && flight)) return
   if(t.sat) {
     releaseSleigh()
@@ -329,7 +331,7 @@ function focus(t:Target,track=false,localModel=false) {
     arrival=''
     emit('destination','')
     interactive()
-    station?.track(t,track,localModel)
+    station?.track(t,track,localModel,mode)
     return
   }
   const heights={space:4800000,geo:40000000,air:(t.elevation||0)+3600,city:2600+(t.elevation||0),seismic:640000,ships:4800}
@@ -339,6 +341,10 @@ function focus(t:Target,track=false,localModel=false) {
 function scale(factor:number) {
   interactive()
   if(!viewer) return
+  if(onboard.value&&station){
+    emit('onboard',onboard.value,station.zoom(factor))
+    return
+  }
   const camera=viewer.camera
   const distance=arrival||station?.active||sleighActive.value?Cesium.Cartesian3.magnitude(camera.position):camera.positionCartographic.height
   const limits=viewer.scene.screenSpaceCameraController
@@ -448,7 +454,7 @@ function syncSwarm(){
       dot.show=id!==props.selected&&!!(p.x||p.y||p.z)
       dot.position=p
     }
-    points.show=!distant.value
+    points.show=!distant.value&&!onboard.value
   }
   viewer.scene.requestRender()
 }
@@ -593,7 +599,14 @@ function setup() {
     atlas.weather(props.weather)
     atlas.fronts(props.fronts)
     if(props.googleKey)void atlas.google(props.googleKey)
-    station=stationController(v,message=>modelStatus.value=message,()=>props.paused)
+    station=stationController(v,message=>modelStatus.value=message,()=>props.paused,(mode,factor)=>{
+      onboard.value=mode
+      emit('onboard',mode,factor)
+      const show=!mode&&!distant.value
+      v.entities.show=show
+      if(vehicles)vehicles.collection.show=show
+      if(swarm)swarm.show=show
+    })
     mountedViewer.value=v
     // Fit the whole disc to the shorter side, including on ultrawide displays.
     const aspect=scene.canvas.clientWidth/Math.max(1,scene.canvas.clientHeight)
@@ -613,15 +626,15 @@ function setup() {
     v.camera.percentageChanged=.001
     scene.preRender.addEventListener(()=>{
       const r=Cesium.Cartesian3.magnitude(v.camera.positionWC)/unit
-      const far=r>=24 || !!arrival
+      const far=!onboard.value&&(r>=24 || !!arrival)
       if(far!==distant.value) {
         distant.value=far
-        v.entities.show=!far
-        if(vehicles)vehicles.collection.show=!far
-        if(swarm)swarm.show=!far
+        v.entities.show=!far&&!onboard.value
+        if(vehicles)vehicles.collection.show=!far&&!onboard.value
+        if(swarm)swarm.show=!far&&!onboard.value
         emit('far',far)
       }
-      const earth=r<24 && (!arrival || arrival==='system' || !!travel)
+      const earth=!!onboard.value||r<24 && (!arrival || arrival==='system' || !!travel)
       googleVisible.value=atlas?.visibility(earth)??false
       scene.globe.show=earth&&!googleVisible.value
       scene.sun.show=earth
@@ -642,6 +655,7 @@ function setup() {
     updateView()
     v.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK)
     v.screenSpaceEventHandler.setInputAction((e:{position:import('cesium').Cartesian2})=>{
+      if(onboard.value)return
       const object=scene.pick(e.position)?.id
       const id=typeof object==='string'?object:object?.id
       if(id==='frost-sleigh'&&!sleighClose.value)return sleighView()
@@ -705,7 +719,8 @@ onBeforeUnmount(()=>{
 </script>
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
-  <div class="earth" ref="host" @wheel="interactive();stopTravel();if(frost?.tv)emit('manual')" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <div class="earth" ref="host" @wheel="interactive();stopTravel();if(onboard)scale($event.deltaY<0?1.12:1/1.12);if(frost?.tv)emit('manual')" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <template v-if="!onboard">
   <FrostJourneyScene v-if="mountedViewer&&frost&&!distant" :viewer="mountedViewer" :route="frost.route" :frame="frost.frame" :close="sleighClose"/>
   <OrbitArchive v-if="mountedViewer&&archive&&!distant" :viewer="mountedViewer" v-model="report"/>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
@@ -726,6 +741,7 @@ onBeforeUnmount(()=>{
     <OrbitRadioLabels v-if="radioLabels" :pins="pins" :size="size" :selected="stationId" :track="radioTrack" :playing="radioPlaying"
       @pick="emit('tune',$event)"/>
   </OrbitCameraLayer>
+  </template>
   <small v-if="googleVisible" class="google">Google Maps</small>
   <small v-else-if="!distant" class="source">{{modelStatus || mapStatus || ((mode==='map'?'OpenFreeMap':imagery+(mode==='hybrid'?' + OSM':''))+terrain+(loading?' · Загрузка…':''))}}</small>
 </template>

@@ -51,7 +51,9 @@ function illuminate(model:Model,frame:Matrix4,solar:Cartesian3,iss:boolean) {
   }
 }
 
-export function stationController(v:Viewer,report:(message:string)=>void,paused:()=>boolean) {
+export type SatelliteView='forward'|'down'
+export function stationController(v:Viewer,report:(message:string)=>void,paused:()=>boolean,
+  onView:(mode?:SatelliteView,zoom?:number)=>void) {
   const timeMs=()=>Cesium.JulianDate.toDate(v.clock.currentTime).getTime()
   const C=Cesium.Cartesian3,M=Cesium.Matrix4
   let target:Target|undefined
@@ -61,8 +63,37 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
   const controls=v.scene.screenSpaceCameraController
   let localModel=false
   const art=satelliteArt(v,()=>report('Атлас ракурсов недоступен'))
+  let view:SatelliteView|undefined
+  let savedFov=0,savedInputs=true,magnification=1
+  function leaveView(){
+    if(!view)return
+    view=undefined
+    if(v.camera.frustum instanceof Cesium.PerspectiveFrustum)v.camera.frustum.fov=savedFov
+    controls.enableInputs=savedInputs
+    onView()
+  }
+  function observe(frame:Matrix4,mode:SatelliteView){
+    const camera=v.camera
+    const position=M.getTranslation(frame,new C())
+    const radius=Cesium.Ellipsoid.WGS84.maximumRadius
+    const limb=Math.asin(Math.min(1,radius/C.magnitude(position)))
+    const lens=camera.frustum
+    let vertical=Math.PI/3
+    if(lens instanceof Cesium.PerspectiveFrustum){
+      // Frame the entire Earth from high orbits. Zoom only changes the lens.
+      const fit=2*Math.atan(Math.tan(Math.min(1.48*limb,.78))*Math.max(1,lens.aspectRatio??1))
+      lens.fov=2*Math.atan(Math.tan(Math.min(fit,1.35)/2)/magnification)
+      vertical=lens.fovy!
+    }
+    const tilt=mode==='forward'?Math.max(0,limb-vertical*.23):0
+    const sin=Math.sin(tilt),cos=Math.cos(tilt)
+    const direction=M.multiplyByPointAsVector(frame,new C(sin,0,-cos),new C())
+    const up=M.multiplyByPointAsVector(frame,new C(cos,0,sin),new C())
+    camera.setView({destination:position,orientation:{direction,up},endTransform:M.IDENTITY})
+  }
   function stop() {
     if(!target) return
+    leaveView()
     revision++
     target=undefined
     art.hide()
@@ -78,6 +109,11 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     const now=timeMs()
     const frame=orbitalFrame(target,now)
     if(!frame) return stop()
+    if(view){
+      observe(frame,view)
+      v.scene.requestRender()
+      return
+    }
     const filename=stationModel(target.id)
     const range=filename==='iss'?155:filename==='geo'?(localModel?34:210):filename==='tiangong'?95:filename?18:65
     const close=filename==='geo'?new C(range*.2,-range*.28,range*1.25):new C(range*.64,-range,range*.55)
@@ -103,7 +139,22 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     v.scene.requestRender()
   }
   const off=v.scene.preUpdate.addEventListener(update)
-  function track(t:Target,wide=false,useLocal=false) {
+  function track(t:Target,wide=false,useLocal=false,mode?:SatelliteView) {
+    if(mode){
+      if(!view){
+        stop()
+        savedInputs=controls.enableInputs
+        if(v.camera.frustum instanceof Cesium.PerspectiveFrustum)savedFov=v.camera.frustum.fov??Math.PI/3
+        controls.enableInputs=false
+        magnification=1
+      }
+      target=t
+      view=mode
+      onView(view,magnification)
+      update()
+      return
+    }
+    if(view)stop()
     if(target?.id===t.id && localModel===useLocal) {
       target=t
       first=true
@@ -137,5 +188,10 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
       v.scene.requestRender()
     }).catch(()=>{if(id===revision)report('Модель недоступна')})
   }
-  return {track,stop,refresh(t:Target){if(t.id===target?.id)target=t},get active(){return !!target},destroy(){off();stop();art.destroy()}}
+  function zoom(factor:number){
+    magnification=Cesium.Math.clamp(magnification*factor,1,12)
+    v.scene.requestRender()
+    return magnification
+  }
+  return {track,stop,zoom,refresh(t:Target){if(t.id===target?.id)target=t},get active(){return !!target},destroy(){off();stop();art.destroy()}}
 }

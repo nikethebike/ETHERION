@@ -182,6 +182,19 @@ watch(()=>frost.frame.point,p=>{
 const icons={space:OrbitIcon,geo:Satellite,seismic:Activity,air:Plane,ships:Ship,city:MapPin}
 watch(catalog,()=>scroll.value?.scrollTo(0,0))
 const localModel=ref(false)
+const onboard=ref<import('./station').SatelliteView>()
+const lensZoom=ref(1)
+function closeSatelliteView(){
+  if(!onboard.value)return false
+  setSatelliteView()
+  return true
+}
+function setSatelliteView(mode?:import('./station').SatelliteView){
+  const t=current.value
+  if(!t?.sat||!earth.value)return
+  following.value=true
+  earth.value.focus(t,false,localModel.value,mode)
+}
 const destinations=[{id:'system',name:'Система'},{id:'galaxy',name:'Галактика'},{id:'universe',name:'Вселенная'}]
 const far=ref(false)
 const paused=ref(matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -226,6 +239,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',route))
 const earth=ref<InstanceType<typeof Earth>>()
 const fallback=ref(false)
 function useFallback(){
+  onboard.value=undefined
   fallback.value=true
   zoom.value=1
   const queued=pendingView
@@ -678,7 +692,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({openLocation,openVisual,setVisual,environmentCommand,frostCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({closeSatelliteView,openLocation,openVisual,setVisual,environmentCommand,frostCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -869,14 +883,15 @@ function move(e:PointerEvent) {
 </script>
 
 <template>
-  <div class="orbit" :class="{collapsed,inspecting:!!object}">
+  <div class="orbit" :class="{collapsed,inspecting:!!object&&!onboard}">
     <EarthArchive v-if="archiveCenter" ref="archiveView" :center="archiveCenter" :phase="phase" :speech-error="speechError" @close="closeArchive" @read="emit('archiveRead',$event)"/>
-    <OrbitObjectCard v-if="object&&current" :key="object.id" :object="object" :loading="looking" :partial="partial" :phase="phase"
+    <OrbitObjectCard v-if="object&&current&&!onboard" :key="object.id" :object="object" :loading="looking" :partial="partial" :phase="phase"
       @close="selected=''" @refresh="refresh" @missing="missingPhoto"
       @speak="emit('present',objectBrief(object),false)" @project="emit('present',objectBrief(object),true)">
         <div v-if="speechError" role="status">{{speechError}}</div>
         <button v-if="object.placeKind==='city'&&object.iso&&!observing" @click="selectCountry(object.iso)">Открыть карточку страны</button>
         <div v-if="current.sat && !fallback" class="viewpoints">
+          <button class="view-from-sat" title="Вид на Землю с борта · 3D-симуляция" @click="setSatelliteView(current.layer==='geo'?'down':'forward')">Вид</button>
           <button @click="following=true;earth?.focus(current,true,localModel)">{{current.layer==='geo'?'Дрейф · 24 ч':'Орбита · 45 мин'}}</button>
           <button @click="focus(current)">Крупный план</button>
           <button v-if="current.layer==='geo'" @click="focus(current,!localModel)">{{localModel?'Ракурсы GEV':'3D'}}</button>
@@ -910,7 +925,7 @@ function move(e:PointerEvent) {
         :radio-labels="radio.labels" :radio-track="radio.track" :radio-playing="radio.playing"
         :google-key="mapMode==='satellite'?googleKey:''" :weather="visibleWeather" :fronts="visibleFronts" :lights="lights" :epoch="now" :rate="rate" @google="googleStatus=$event"
         :frame="weatherFrame" @weather-state="(key,value)=>weatherState[key]=value"
-        :paused="paused" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
+        :paused="paused" @onboard="(mode,factor)=>{onboard=mode;lensZoom=factor??1}" @ready="sceneReady" @far="far=$event" @destination="place=$event;if($event)following=false"
         :trail="trajectory" :following="following" :colors="colors" @select="focus" @location="pickLocation" @manual="following=false;frost.tv=false"
         @view="(point,factor)=>{center=point;zoom=factor}" @fallback="useFallback"/>
       <svg v-else viewBox="0 0 600 600" tabindex="0" aria-label="Глобус. Вращение стрелками, масштаб кнопками плюс и минус"
@@ -954,9 +969,18 @@ function move(e:PointerEvent) {
         </g>
       </svg>
       <div v-if="visualPreset==='crt'||visualScope" class="visual-overlay" aria-hidden="true"></div>
+      <div v-if="onboard&&current" class="sat-view" role="group" aria-label="Вид со спутника">
+        <b>{{current.name}}</b>
+        <small>3D-СИМУЛЯЦИЯ · {{current.telemetry?.['Высота']}} · {{lensZoom.toFixed(1)}}×</small>
+        <div>
+          <button :aria-pressed="onboard==='forward'" @click="setSatelliteView('forward')">По курсу</button>
+          <button :aria-pressed="onboard==='down'" @click="setSatelliteView('down')">Вниз</button>
+          <button title="Вернуться к спутнику · Esc" @click="setSatelliteView()">Выйти</button>
+        </div>
+      </div>
       <div class="controls">
         <button @click="scale(.67)" aria-label="Отдалить">−</button>
-        <button @click="zoom=1; following=false;frost.tv=false;earth?.home()" title="Весь глобус">{{far?'Земля':zoom.toFixed(1)+'×'}}</button>
+        <button @click="zoom=1; following=false;frost.tv=false;earth?.home()" title="Весь глобус">{{onboard||far?'Земля':zoom.toFixed(1)+'×'}}</button>
         <button @click="scale(1.5)" aria-label="Приблизить">+</button>
       </div>
       <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
@@ -1305,6 +1329,13 @@ small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
 .cosmos select{grid-column:span 2;color:var(--accent)}
 .card{background:#191919;border-left:2px solid var(--accent);padding:12px;margin:12px var(--gutter);overflow-wrap:anywhere;line-height:1.75}
 .card>button:first-child{float:right;padding:3px}
+.sat-view{position:absolute;z-index:2;left:50%;top:16px;transform:translateX(-50%);width:min(310px,95%);padding:10px 12px;border:1px solid #fff30080;border-radius:6px;background:#090909eb;text-align:center;font:700 12px var(--mono)}
+.sat-view b{display:block;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sat-view small{display:block;margin:6px 0 9px;color:#ddd;letter-spacing:.06em}
+.sat-view div{display:flex;gap:5px}
+.sat-view button{background:#222;border:1px solid #414141;border-radius:3px;padding:7px;flex:1}
+.sat-view button[aria-pressed=true],.viewpoints .view-from-sat{color:#090909;background:var(--accent);font-weight:800}
+@container(max-width:680px){.sat-view{top:58px}}
 .viewpoints{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
 .card>button:last-child{display:block;margin-top:6px}
 .results{padding:8px var(--gutter)}

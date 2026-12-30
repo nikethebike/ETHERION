@@ -146,7 +146,7 @@ onMounted(()=>{
     if(e.key==='Escape') {
       menu.value=false
       if(busy.value||opening.value) stop()
-      else if(atlas.value?.closeArchive())return
+      else if(atlas.value?.closeSatelliteView()||atlas.value?.closeArchive())return
       else if(atlas.value?.far) atlas.value.go('')
       else if(orbit.value) navigate('voice')
     }
