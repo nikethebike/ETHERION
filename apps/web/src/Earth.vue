@@ -16,6 +16,7 @@ const mapStatus=ref('')
 import {mountProjection,type CameraProjection} from './OrbitCameraProjection'
 import OrbitCameraLayer from './OrbitCameraLayer.vue'
 import type {Station as RadioStation} from './useRadioPlayer'
+import OrbitCameraPreviews from './OrbitCameraPreviews.vue'
 import OrbitRadioLabels from './OrbitRadioLabels.vue'
 import type {RoadCamera} from './orbitCameras'
 import SurfaceScene from './SurfaceScene.vue'
@@ -43,7 +44,7 @@ const props=defineProps<{
   net?:Connectivity
   airQuality?:AirQuality
   projection?:CameraProjection
-  cameras?:RoadCamera[],openCameras:string[]
+  cameras?:RoadCamera[],openCameras:string[],cameraLive:boolean,cameraPreset?:string
   constellation?:StarFrame
   frame:WeatherFrame
   weather:Weather[], fronts:Front[], googleKey:string, lights:boolean, epoch:number,rate:number
@@ -715,7 +716,10 @@ onBeforeUnmount(()=>{
   <WorldScene v-if="mountedViewer&&online&&world?.count&&!distant" :viewer="mountedViewer" :world="world" :blocked="reserved" @reserve="worldBoxes=$event"/>
   <AirScene v-if="mountedViewer&&online&&airQuality?.active&&!distant" :viewer="mountedViewer" :air="airQuality" :blocked="[...reserved,...worldBoxes]"/>
   <OrbitCameraLayer v-if="mountedViewer&&online&&cameras&&!projection&&!distant" :viewer="mountedViewer" :stations="cameras"
-    :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)"/>
+    :active="openCameras" @pick="emit('road',$event)" @cluster="(s,h)=>emit('cluster',s,h)" v-slot="{pins,size,priority}">
+    <OrbitCameraPreviews v-if="openCameras.length<2" :pins="pins" :size="size" :priority="priority"
+      :selected="openCameras[0]" :preset="cameraPreset" :now="epoch" :live="cameraLive" @pick="emit('road',$event)"/>
+  </OrbitCameraLayer>
   <OrbitCameraLayer v-if="mountedViewer&&online&&radios.length&&!projection&&!distant" radio :viewer="mountedViewer"
     :stations="radios" :active="stationId?[stationId]:[]" @pick="emit('tune',$event)" @cluster="(s,h)=>emit('surfaceFly',s.point,h)"
     v-slot="{pins,size}">

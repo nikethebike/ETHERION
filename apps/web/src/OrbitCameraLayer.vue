@@ -6,6 +6,7 @@ const {Cesium}=globalThis as typeof globalThis & {Cesium:typeof import('cesium')
 const props=defineProps<{viewer:Viewer,stations:T[],active:string[],radio?:boolean}>()
 const emit=defineEmits<{pick:[camera:T],cluster:[camera:T,height:number]}>()
 type Pin={x:number,y:number,station:T,count:number,next:number,members:T[]}
+const priority=shallowRef('')
 const pins=shallowRef<Pin[]>([])
 const sizePx=shallowRef({width:0,height:0})
 const v=props.viewer,C=Cesium.Cartesian3
@@ -34,7 +35,7 @@ function draw(){
   const w=v.canvas.clientWidth,h=v.canvas.clientHeight
   width=w
   heightPx=h
-  if(props.radio&&(w!==sizePx.value.width||h!==sizePx.value.height))sizePx.value={width:w,height:h}
+  if(w!==sizePx.value.width||h!==sizePx.value.height)sizePx.value={width:w,height:h}
   for(const {station,p} of projected){
     if(C.dot(p,C.subtract(v.camera.positionWC,p,eye))<=0||
       C.dot(v.camera.directionWC,C.subtract(p,v.camera.positionWC,sight))<=0)continue
@@ -45,7 +46,7 @@ function draw(){
     const group=bins.get(key)
     if(group){
       group.count++
-      if(props.radio)group.members.push(station)
+      group.members.push(station)
       group.x+=(x-group.x)/group.count
       group.y+=(y-group.y)/group.count
     }else bins.set(key,{station,x,y,count:1,next:Math.max(800,height*.18),members:[station]})
@@ -61,14 +62,15 @@ onBeforeUnmount(()=>detach())
 <template>
   <div class="road-pins" :class="{radio}">
     <button v-for="p in pins" :key="p.station.id" :style="{left:p.x+'px',top:p.y+'px'}"
-      :class="{active:active.includes(p.station.id),grouped:p.count>1}"
+      @pointerenter="priority=p.station.id" @focus="priority=p.station.id"
+      :class="{active:p.members.some(m=>active.includes(m.id)),grouped:p.count>1}"
       :title="p.count>1?(radio?'Радиостанций · ':'Камер · ')+p.count:p.station.name" :aria-label="p.count>1?(radio?'Радиостанций · ':'Камер · ')+p.count:p.station.name"
       @click="p.count>1?emit('cluster',p.station,p.next):emit('pick',p.station)">
       <img :src="symbolUrl(radio?'radio':'camera',radio?'#71efd4':'#fff300')" alt=""/>
       <span v-if="p.count>1">{{p.count}}</span>
     </button>
   </div>
-  <slot v-if="radio" :pins="pins" :size="sizePx"/>
+  <slot :priority="priority" :pins="pins" :size="sizePx"/>
 </template>
 <style scoped>
 .road-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}

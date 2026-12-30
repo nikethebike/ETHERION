@@ -17,10 +17,12 @@ export function useOrbitCameras(online:Ref<boolean>,center:Ref<Point>,zoom:Ref<n
   const defaults=(heading=0)=>({heading,tilt:41,height:38,fov:62,opacity:85})
   const calibration=ref(defaults())
   const saved=new Map<string,ReturnType<typeof defaults>>()
+  const previewPreset=ref('')
   const presets=new Map<string,string>()
   function calibrate(c:RoadCamera,preset:string){
     presets.set(c.id,preset)
     if(opened.value[0]?.id!==c.id)return
+    previewPreset.value=preset
     const config=saved.get(preset)??defaults(c.heading??0)
     saved.set(preset,config)
     calibration.value=config
@@ -190,5 +192,5 @@ export function useOrbitCameras(online:Ref<boolean>,center:Ref<Point>,zoom:Ref<n
     if(provider.value!=='fintraffic')return 'Показываю последний доступный снимок дорожной камеры.'
     return (cameraQuery(filter.value)==='helsinki'?'Открыл Хельсинки, сэр. ':'')+'Показываю последний снимок дорожной камеры Финтрафик.'
   }
-  return {provider,source,change,hls,projected,project,media,setMedia,calibration,calibrate,enabled,panel,filter,status,matching,ordered,views,opened,expanded,states,limit,budget,load,reset,enter,grid,pick,remove,open,command}
+  return {provider,source,change,hls,previewPreset,projected,project,media,setMedia,calibration,calibrate,enabled,panel,filter,status,matching,ordered,views,opened,expanded,states,limit,budget,load,reset,enter,grid,pick,remove,open,command}
 }

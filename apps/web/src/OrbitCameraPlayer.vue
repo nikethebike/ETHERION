@@ -4,7 +4,7 @@ import {cameraTime,camerasAPI,captions,type CameraState} from './orbitCameras'
 import OrbitCameraLive from './OrbitCameraLive.vue'
 import {previousTime} from './OrbitCameraTimeline'
 
-const props=defineProps<{preset:string,now:number,live:boolean,thumb?:boolean,hls?:boolean,foreign?:boolean}>()
+const props=defineProps<{preset:string,now:number,live:boolean,thumb?:boolean,mini?:boolean,hls?:boolean,foreign?:boolean}>()
 const emit=defineEmits<{state:[state:CameraState,stamp:number],media:[frame?:HTMLVideoElement|HTMLImageElement]}>()
 const state=ref<CameraState>('loading'),src=ref(''),stamp=ref(0),retry=ref(0)
 const failed=ref(false)
@@ -72,8 +72,9 @@ watch([frame,()=>props.preset,()=>props.live,visible,retry,stream],([key,id,live
     <div v-else class="notice">{{foreign&&!live?'Источник без архива':captions[state]}}
       <button v-if="!thumb&&state==='unavailable'" @click="failed=false;retry++">Повторить</button>
     </div>
-    <div v-if="src" class="stamp" :class="{warn:state==='stale'||state==='unknown'||failed}">
-      {{captions[state]}} · {{cameraTime(stamp)||'время неизвестно'}}
+    <div v-if="src" class="stamp" :title="captions[state]+' · '+cameraTime(stamp)" :class="{warn:state==='stale'||state==='unknown'||failed}">
+      <template v-if="mini">{{state==='stale'?'Старый · ':state==='archive'?'Архив · ':''}}{{stamp?cameraTime(stamp).slice(6,11)+' UTC':'Без времени'}}</template>
+      <template v-else>{{captions[state]}} · {{cameraTime(stamp)||'время неизвестно'}}</template>
     </div>
     <button class="reconnect" v-if="failed&&src" @click="failed=false">Вернуть эфир</button>
   </div>

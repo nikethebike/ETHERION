@@ -366,6 +366,11 @@ function enterCameras(){
   cams.enter()
   scroll.value?.scrollTo(0,0)
 }
+function showCameraLayer(){
+  const initial=!cams.enabled
+  enterCameras()
+  if(initial&&cams.enabled&&!fallback.value)fly(cams.source.point,cams.source.height)
+}
 function openRoad(c:RoadCamera){
   enterCameras()
   cams.pick(c)
@@ -897,7 +902,7 @@ function move(e:PointerEvent) {
         :world="!cams.projected&&cams.opened.length<2&&!observing?world:undefined"
         :net="!cams.projected&&cams.opened.length<2&&!observing?net:undefined"
         :air-quality="!cams.projected&&cams.opened.length<2&&!observing?airQuality:undefined"
-        :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
+        :camera-live="live" :camera-preset="cams.previewPreset" :cameras="cams.enabled?cams.matching:undefined" :open-cameras="cams.opened.map(c=>c.id)"
         :projection="cams.projected&&cams.media&&!cams.expanded?{station:cams.opened[0],media:cams.media,...cams.calibration}:undefined"
         @road="openRoad" @cluster="(c,h)=>fly(c.point,h)"
         :mode="online?mapMode:'satellite'" :language="language" :archive="showArchive" v-model:report="report"
@@ -996,7 +1001,7 @@ function move(e:PointerEvent) {
       <div v-if="!observing" class="switcher">
         <button :aria-pressed="!catalog&&!cams.panel" @click="cams.panel=false;catalog=false">Слои <span>{{online?keys.filter(k=>enabled[k]).length+Number(showStar)+surface.count+Number(airQuality.active)+net.count+world.count:0}}/{{keys.length+20}}</span></button>
         <button :aria-pressed="catalog&&!cams.panel" @click="cams.panel=false;catalog=true">Объекты <span>{{matches.length+worlds.length}}</span></button>
-        <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="enterCameras">Камеры</button>
+        <button :disabled="!online" :aria-pressed="cams.panel" title="Дорожные камеры · нужна сеть" @click="showCameraLayer">Камеры</button>
       </div>
       <details v-if="!observing" class="virtual">
         <summary>Часы UTC <b>{{utc.replace('T',' ')}}</b><span>{{live?'Сейчас':rate?rate+'×':'Пауза'}}</span></summary>
