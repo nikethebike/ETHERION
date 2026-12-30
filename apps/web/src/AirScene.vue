@@ -9,7 +9,7 @@ function info(item:AirPoint){
 }
 </script>
 <template>
-  <GlobePins :viewer="viewer" :rows="air.rows" :labels="air.labels" :info="info" :blocked="blocked" v-model:selected="air.selected"
+  <GlobePins :symbol="()=>'airQuality'" :viewer="viewer" :rows="air.rows" :labels="air.labels" :info="info" :blocked="blocked" v-model:selected="air.selected"
     :square="item=>item.source.startsWith('OpenAQ')" v-slot="{item}">
       <strong>{{badge(item,air.scale).text}} · {{badge(item,air.scale).caption}}</strong>
       <small>{{item.source}} · {{item.indices[air.scale]!=null?(air.scale==='us'?'US AQI':'EU AQI')+' · модель':'станция'}}</small>

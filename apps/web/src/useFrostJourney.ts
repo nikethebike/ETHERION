@@ -41,6 +41,10 @@ export function useFrostJourney(){
     if(rate&&epoch.value>=route.value.end){revision.value++;epoch.value=route.value.start}
     speed.value=rate;previous=performance.now()
   }
+  function television(on:boolean){
+    if(on&&frame.value.phase!=='flying')replay()
+    tv.value=on
+  }
   function say(){
     const f=frame.value
     const lead=demo.value?'В демонстрации. ':'По праздничному сценарию. '
@@ -54,9 +58,12 @@ export function useFrostJourney(){
     if(action==='replay'){replay();return 'Запускаю демонстрацию новогоднего путешествия.'}
     if(action==='live'){live();return 'Возвращаю праздничный сценарий к реальному календарю.'}
     if(action==='pause'){play(0);return 'Демонстрация на паузе.'}
-    if(action==='tv'){tv.value=true;return 'Включаю автоматическую камеру праздничного маршрута.'}
+    if(action==='tv'){
+      television(true)
+      return demo.value?'Включаю телекамеру демонстрационного полёта.':'Включаю автоматическую камеру праздничного маршрута.'
+    }
     return say()
   }
   onUnmounted(close)
-  return {enabled,route,epoch,real,demo,speed,tv,revision,frame,open,close,live,replay,seek,play,say,command}
+  return {enabled,route,epoch,real,demo,speed,tv,revision,frame,open,close,live,replay,seek,play,television,say,command}
 }

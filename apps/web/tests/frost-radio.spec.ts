@@ -18,6 +18,25 @@ test('radio logic: fictional callsigns and phase-specific transmissions',()=>{
   expect(new Set([waiting.key,departing.key,enroute.key,arrived.key]).size).toBe(4)
   expect(frostTransmission(route,frostFrame(route,route.stops[2].time+1000),true).key).toBe(enroute.key)
 })
+test('radio logic: unique exchanges for the full holiday journey',()=>{
+  const route=frostRoute(2026)
+  const at=(time:number,turn=0)=>frostTransmission(route,frostFrame(route,time),true,turn)
+  const waiting=Array.from({length:12},(_,i)=>at(route.start-1,i))
+  const flying=Array.from({length:13},(_,i)=>at(route.start,i))
+  const home=Array.from({length:5},(_,i)=>at(route.end,i))
+  const stops=route.stops.slice(1,-1).map(stop=>{
+    const message=at(stop.time)
+    expect(message.lines[0].text).toContain(stop.name)
+    expect(message.lines[0].text).not.toContain('Север, позади')
+    return message
+  })
+  const all=[...waiting,...flying,...stops,...home]
+  expect(new Set(all.map(m=>m.key)).size).toBe(66)
+  expect(new Set(all.flatMap(m=>m.lines.map(l=>l.text))).size).toBe(132)
+  expect(at(route.start-1,12)).toEqual(waiting[0])
+  expect(at(route.start,13)).toEqual(flying[1])
+  expect(all.filter(m=>m.final)).toEqual([home[4]])
+})
 test('radio logic: sound effect is bounded, deterministic and faded',()=>{
   const a=squelchSamples(16000)
   expect(a.length).toBe(1760)
@@ -34,7 +53,7 @@ test('radio logic: new command routes do not replace ordinary radio',()=>{
   expect(routeIntent('Марк, включи радио').kind).toBe('radio')
 })
 test('holiday channel is opt-in and requests only local synthetic speech',async({page})=>{
-  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+  await page.clock.install({time:new Date('2026-12-29T12:00:00Z')})
   await page.addInitScript(()=>localStorage.setItem('etherion.search','off'))
   await page.route('**/Cesium.js',route=>route.abort())
   let calls=0
@@ -54,6 +73,13 @@ test('holiday channel is opt-in and requests only local synthetic speech',async(
   await radio.getByRole('button',{name:'Включить рацию'}).click()
   await expect(radio.getByText(/Проверка праздничной связи/)).toBeVisible()
   await expect.poll(()=>calls,{timeout:10000}).toBeGreaterThan(0)
+  await radio.getByRole('button',{name:'Следующий разговор'}).click()
+  await expect(radio.getByText(/один валенок/)).toBeVisible()
+  await radio.getByRole('button',{name:'Повторить переговоры'}).click()
+  await expect(radio.getByText(/один валенок/)).toBeVisible()
+  await expect(radio.getByText(/ожидание сообщения/)).toBeVisible({timeout:8000})
+  await page.clock.fastForward(27000)
+  await expect(radio.getByText(/морковку на свежесть/)).toBeVisible()
   await radio.getByRole('button',{name:'Выключить рацию'}).click()
   await expect(radio.getByText('Рация выключена')).toBeVisible()
 })

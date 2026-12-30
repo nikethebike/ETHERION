@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {Radio,Repeat2,Volume2,VolumeX} from '@lucide/vue'
+import {Radio,Repeat2,SkipForward,Volume2,VolumeX} from '@lucide/vue'
 import type {UnwrapNestedRefs} from 'vue'
 import type {useFrostRadio} from './useFrostRadio'
 const props=defineProps<{comms:UnwrapNestedRefs<ReturnType<typeof useFrostRadio>>}>()
@@ -15,6 +15,7 @@ const r=props.comms
     <div v-if="r.enabled" class="radio-controls">
       <label aria-label="Громкость праздничной рации"><Volume2 :size="14"/><input type="range" min="0" max="1" step=".05" v-model.number="r.volume" aria-label="Громкость праздничной рации"/></label>
       <button @click="r.repeat" aria-label="Повторить переговоры"><Repeat2 :size="14"/>Повтор</button>
+      <button @click="r.next" aria-label="Следующий разговор"><SkipForward :size="14"/>Далее</button>
     </div>
     <div v-if="r.transcript" class="radio-log">
       <div v-for="line in r.transcript.lines" :key="line.callsign" :class="{talking:r.playing&&r.speaker===line.callsign}">
@@ -36,6 +37,7 @@ button:hover{color:var(--accent);border-color:var(--accent)}
 .radio-state{display:flex}
 .radio-state i{width:6px;height:6px;border-radius:50%;background:#666}
 .radio-state i.on{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.radio-controls{flex-wrap:wrap}
 .radio-controls input{min-width:0;width:100%;accent-color:var(--accent)}
 .radio-log{display:grid;gap:4px;max-height:172px;overflow:auto;scrollbar-width:thin}
 .radio-log>div{border-left:2px solid #444;padding:6px 9px;background:var(--panel);color:#ccc;font:500 12px/1.45 var(--body)}

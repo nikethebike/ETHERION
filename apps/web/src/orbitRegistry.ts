@@ -5,6 +5,7 @@ import type {Brief} from './research'
 
 interface Extra {identity?:Fields,metadata?:Fields,sources?:Source[],media?:Portrait}
 export interface OrbitObject {
+  placeKind?:Target['placeKind'],iso?:string,point?:Target['point'],
   id:string,name:string,kind:string,identity:Fields,metadata:Fields,telemetry:Fields,
   media:{photo?:Portrait,model:string,caption:string},sources:Source[],flag?:string
 }
@@ -51,7 +52,7 @@ function record(t:Target,extra:Extra,epoch:number):OrbitObject{
     else if(name==='Multinational')metadata[key]='Международная миссия'
   }
   const country=metadata['Флаг']||metadata['Страна регистрации']||metadata['Страна · UCS 2023']||metadata['Страна MMSI']
-  const iso=countryCodes[country||'']
+  const iso=t.iso||countryCodes[identity['Страна']||'']||countryCodes[country||'']
   const flags=import.meta.env.DEV?'/node_modules/flag-icons/flags/4x3/':'/assets/flags/'
   const flag=iso?flags+iso.toLowerCase()+'.svg':undefined
   if(t.observed){
@@ -60,6 +61,16 @@ function record(t:Target,extra:Extra,epoch:number):OrbitObject{
     telemetry['Давность']=age<0?'После выбранного времени':age<60?age+' с':Math.floor(age/60)+' мин'
   }
   telemetry['Координаты']=t.point[1].toFixed(3)+'° / '+t.point[0].toFixed(3)+'°'
+  if(t.placeKind){
+    const zone=metadata['Часовой пояс']
+    if(zone){
+      try{telemetry['Местное время']=new Date(epoch).toLocaleString('ru-RU',{timeZone:zone,dateStyle:'short',timeStyle:'short'})}
+      catch{ /* Unknown timezone on older systems. */ }
+    }
+    const kind=t.placeKind==='country'?'Страна / территория':'Населённый пункт'
+    return {id:t.id,name:t.name.split(' · ')[0],kind,placeKind:t.placeKind,iso,point:t.point,
+      identity,metadata,telemetry,sources,flag,media:{model:'',caption:t.description||'GeoNames'}}
+  }
   const model=t.model||stationModel(t.id)||'geo'
   const caption=model==='iss'?'МКС · 3D-модель NASA':model==='tiangong'?'Тяньгун · схема ETHERION':'Условная 3D-модель · ETHERION'
   const name=t.name.replace(/ · MMSI \d+$/,'')
@@ -70,7 +81,7 @@ export function useOrbitRegistry(current:Ref<Target|undefined>,online:Ref<boolea
   const extra=ref<Extra>({}),loading=ref(false),partial=ref(false)
   const target=computed(()=>{
     const t=current.value
-    if(t&&(t.sat||t.layer==='air'||t.layer==='ships'))return t
+    if(t&&(t.placeKind||t.sat||t.layer==='air'||t.layer==='ships'))return t
   })
   const object=computed(()=>target.value?record(target.value,extra.value,epoch.value):undefined)
   const retry=ref(0)
@@ -80,7 +91,7 @@ export function useOrbitRegistry(current:Ref<Target|undefined>,online:Ref<boolea
       partial.value=false
       const t=target.value
       loading.value=false
-      if(!t||!online.value)return
+      if(!t||t.placeKind==='country'||!online.value)return
       const job=new AbortController()
       const signal=job.signal
       const id=t.id.slice(1)
@@ -130,9 +141,15 @@ export function useOrbitRegistry(current:Ref<Target|undefined>,online:Ref<boolea
         if(imo&&/^\d{7}$/.test(imo)&&await lookup('P458',imo))return
         await lookup('P587')
       }
+      async function conditions(city:Target){
+        const [lon,lat]=city.point
+        const data=await fetch('/api/radio/weather?'+new URLSearchParams({lat:String(lat),lon:String(lon)}),
+          {headers:{'X-Etherion':'web'},signal}).then(res=>{if(!res.ok)throw Error();return res.json()})
+        merge({metadata:data.fields,sources:[{name:'Open-Meteo · погода сейчас',url:'https://open-meteo.com/en/docs'}]})
+      }
       loading.value=true
       const timer=window.setTimeout(async()=>{
-        const tasks=t.sat?[lookup('ucs'),lookup('satcat'),lookup('P377')]:[t.layer==='air'?aircraft():ship()]
+        const tasks=t.placeKind?[conditions(t)]:t.sat?[lookup('ucs'),lookup('satcat'),lookup('P377')]:[t.layer==='air'?aircraft():ship()]
         const results=await Promise.allSettled(tasks)
         if(signal.aborted)return
         if(results.some(r=>r.status==='rejected'))partial.value=true
@@ -146,6 +163,14 @@ export function useOrbitRegistry(current:Ref<Target|undefined>,online:Ref<boolea
 
 export function objectBrief(o:OrbitObject):Brief{
   const m=o.metadata,i=o.identity,t=o.telemetry
+  if(o.placeKind){
+    const narration=[[o.name,i['Регион']!==o.name?i['Регион']:undefined,i['Страна']].filter(Boolean).join(', ')+'.',
+      i['Столица']?'Столица — '+i['Столица']+'.':undefined,
+      i['Население']?'По справочнику население — '+i['Население']+' человек.':undefined,
+      m['Погода сейчас'],t['Местное время']?'Местное время '+t['Местное время'].split(', ').at(-1)+'.':undefined]
+      .filter((line):line is string=>!!line)
+    return {subject:o.name,timestamp:new Date().toISOString(),complete:true,failed:[],orbit:o,narration}
+  }
   const lines=[
     [o.kind,o.name,i.NORAD?'номер NORAD '+i.NORAD:i['Регистрация']||''].filter(Boolean).join(' ')+'.',
     m['История миссии']||[m['Описание']||m['Тип']||m['Категория'],m['Орбита'],m['Авиакомпания'],m['Производитель'],m['Модель']].filter(Boolean).join('. '),

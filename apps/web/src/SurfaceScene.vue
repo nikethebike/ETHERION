@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {symbolCanvas} from './mapSymbols'
 import {computed,onMounted,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import type {Viewer} from 'cesium'
 import {contours} from 'd3-contour'
@@ -223,9 +224,8 @@ function draw(){
   if(props.frame.heat&&hits.length)density(ctx,w,h,hits)
   if(props.frame.points)for(const p of hits){
     const mw=p.fire![2]
-    ctx.beginPath();ctx.arc(p.x,p.y,(height>2000000?1.6:2.4)+Math.min(4,Math.log1p(mw)*.5),0,Math.PI*2)
-    ctx.fillStyle=fireColor(mw);ctx.fill()
-    ctx.strokeStyle='#210d07';ctx.lineWidth=1;ctx.stroke()
+    const size=(height>2000000?14:19)+Math.min(7,Math.log1p(mw))
+    ctx.drawImage(symbolCanvas('fire',fireColor(mw)),p.x-size/2,p.y-size/2,size,size)
   }
   const roads=new Map<number,Hit>()
   const gap=height>50000?29:height>8000?17:10
@@ -238,10 +238,8 @@ function draw(){
     else roads.set(key,{x:screen.x,y:screen.y,sensor,power:0,count:1})
   }
   for(const p of roads.values()){
-    ctx.beginPath()
-    ctx.arc(p.x,p.y,p.count>1?7:5,0,Math.PI*2)
-    ctx.fillStyle=trafficColors[p.sensor!.level];ctx.fill()
-    ctx.lineWidth=1.5;ctx.strokeStyle='#191316';ctx.stroke()
+    const size=p.count>1?24:20
+    ctx.drawImage(symbolCanvas('traffic',trafficColors[p.sensor!.level]),p.x-size/2,p.y-size/2,size,size)
     hits.push(p)
   }
   const crossings:Hit[]=[]
@@ -253,12 +251,18 @@ function draw(){
   }
   for(const p of crossings){
     const multi=p.count>1
-    ctx.beginPath();ctx.roundRect(p.x-16,p.y-11,32,22,4)
-    ctx.fillStyle='#101316';ctx.fill()
-    ctx.strokeStyle=multi?'#a7d6ff':p.ports![0].open?'#71dfad':'#ff6771'
-    ctx.lineWidth=1.5;ctx.stroke()
-    ctx.fillStyle=ctx.strokeStyle;ctx.textAlign='center';ctx.font='bold 11px monospace'
-    ctx.fillText(multi?String(p.count):'КПП',p.x,p.y+4)
+    const open=p.ports![0].open
+    const tone=multi?'#a7d6ff':open?'#71dfad':'#ff6771'
+    if(multi){
+      ctx.beginPath();ctx.roundRect(p.x-16,p.y-11,32,22,4)
+      ctx.fillStyle='#101316';ctx.fill()
+      ctx.strokeStyle=tone;ctx.lineWidth=1.5;ctx.stroke()
+      ctx.fillStyle=tone;ctx.textAlign='center';ctx.font='bold 11px monospace'
+      ctx.drawImage(symbolCanvas('crossing',tone),p.x-16,p.y-9,18,18)
+      ctx.fillText(String(p.count),p.x+8,p.y+4,14)
+    }else{
+      ctx.drawImage(symbolCanvas(open?'openGate':'closedGate',tone),p.x-15,p.y-15,30,30)
+    }
     hits.push(p)
   }
   const groups:Hit[]=[]

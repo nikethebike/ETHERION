@@ -36,8 +36,9 @@ const title=computed(()=>j.frame.phase==='waiting'?'Готовится в Вел
         <button :aria-pressed="j.demo" @click="j.replay"><Play :size="13"/> Демо</button>
         <button :aria-pressed="!j.demo" @click="j.live">Сейчас</button>
         <button @click="emit('fly',j.frame.point)"><LocateFixed :size="13"/> К саням</button>
-        <button :aria-pressed="j.tv" @click="j.tv=!j.tv"><Radio :size="13"/> TV</button>
+        <button :aria-pressed="j.tv" @click="j.television(!j.tv)"><Radio :size="13"/> TV</button>
       </div>
+      <small v-if="j.tv">TV · автоматическая камера · {{j.demo?'демонстрация':'сезонный маршрут'}}</small>
       <template v-if="j.demo">
         <input type="range" aria-label="Шкала праздничного путешествия" :min="j.route.start" :max="j.route.end" step="60000" :value="j.epoch" @input="j.seek(Number(($event.target as HTMLInputElement).value))"/>
         <div class="actions speeds">

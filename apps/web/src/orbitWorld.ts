@@ -1,3 +1,4 @@
+import {useHydro} from './useHydro'
 import {computed,reactive,ref,shallowRef,watch,type Ref} from 'vue'
 import type {Point} from './orbit'
 import stadiums from './stadiums.json'
@@ -5,6 +6,7 @@ import storks from './storks.json'
 
 export const groups={
   nuclear:['Ядерная генерация','#ffe56e'],
+  hydro:['Паводки и ледовые заторы','#54baff'],
   masts:['Вышки сотовой связи','#67e3dc'],
   rail:['Железные дороги','#ebebeb'],
   trains:['Пригородные поезда','#80d7ff'],
@@ -57,7 +59,8 @@ function mast(m:Mast):Place{
     label:m.mobile?'Сотовая связь':'Мачта · без отметки',lines,url:'https://www.openstreetmap.org/'+m.id,source:'© OpenStreetMap'}
 }
 export function useWorld(online:Ref<boolean>,live:Ref<boolean>,center:Ref<Point>){
-  const enabled=reactive({nuclear:false,masts:false,rail:false,trains:false,birds:false,venues:false})
+  const enabled=reactive({nuclear:false,hydro:false,masts:false,rail:false,trains:false,birds:false,venues:false})
+  const hydro=useHydro(computed(()=>online.value&&enabled.hydro&&live.value))
   const labels=ref(true),selected=ref(''),railError=ref(false)
   const status=reactive({nuclear:'',trains:''})
   const sites=shallowRef<Place[]>([]),vehicles=shallowRef<Place[]>([])
@@ -122,9 +125,9 @@ export function useWorld(online:Ref<boolean>,live:Ref<boolean>,center:Ref<Point>
       cleanup(()=>{controller.abort();clearTimeout(timer)})
     })
   }
-  const rows=computed(()=>[...birds.value,...vehicles.value,...mastRows.value,...(enabled.venues?venues:[]),...sites.value])
-  const count=computed(()=>online.value?keys.filter(k=>enabled[k]&&(k!=='trains'||live.value)).length:0)
+  const rows=computed(()=>[...hydro.results.pins,...birds.value,...vehicles.value,...mastRows.value,...(enabled.venues?venues:[]),...sites.value])
+  const count=computed(()=>online.value?keys.filter(k=>enabled[k]&&(!['hydro','trains'].includes(k)||live.value)).length:0)
   watch(rows,items=>{if(!items.some(x=>x.id===selected.value))selected.value=''})
-  return reactive({enabled,labels,selected,count,rows,progress,status,railError,mastCenter,mastBusy,mastStatus,onlyMobile,scanMasts})
+  return reactive({hydro,enabled,labels,selected,count,rows,progress,status,railError,mastCenter,mastBusy,mastStatus,onlyMobile,scanMasts})
 }
 export type World=ReturnType<typeof useWorld>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {symbolUrl} from './mapSymbols'
 import {ref,watch,onBeforeUnmount} from 'vue'
 import type {Viewer,ImageryLayer} from 'cesium'
 import {animateWind,fetchWeather,type LayerState,type WeatherFrame} from './weatherFields'
@@ -37,8 +38,9 @@ watch(()=>props.frame.storms,tracks=>{
     if(points.length>1)storms.entities.add({polyline:{positions:points,width:3,
       material:new Cesium.PolylineDashMaterialProperty({color:Cesium.Color.ORANGE})}})
     points.forEach((position,i)=>storms.entities.add({position,
-      point:{pixelSize:i?6:15,color:i?Cesium.Color.ORANGE:Cesium.Color.ORANGERED,
-        outlineWidth:2,outlineColor:Cesium.Color.WHITE},
+      billboard:i?{image:symbolUrl('forecast','#ffb54d'),width:18,height:18,
+        scaleByDistance:new Cesium.NearFarScalar(500000,1,12000000,.62)}
+        :{image:symbolUrl('cyclone','#ff7045'),width:32,height:32},
       label:i?undefined:{text:head.STORMNAME+' · '+Math.round(head.MAXWIND*.51444)+' м/с',
         showBackground:true,font:'bold 14px sans-serif',pixelOffset:new Cesium.Cartesian2(0,-24)}
     }))

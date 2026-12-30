@@ -1,5 +1,5 @@
-import {computed,onUnmounted,ref,watch,type Ref} from 'vue'
-import {frostTransmission,squelchSamples,type FrostRadioLine,type FrostTransmission} from './frostRadio'
+import {onUnmounted,ref,watch,type Ref} from 'vue'
+import {frostStage,frostTransmission,squelchSamples,type FrostRadioLine,type FrostTransmission} from './frostRadio'
 import type {FrostFrame,FrostRoute} from './frostJourney'
 type Current=()=>{route:FrostRoute,frame:FrostFrame,demo:boolean}
 const pause=(ms:number,signal:AbortSignal)=>new Promise<void>((resolve,reject)=>{
@@ -12,10 +12,17 @@ const pause=(ms:number,signal:AbortSignal)=>new Promise<void>((resolve,reject)=>
 export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Ref<number>,current:Current){
   const enabled=ref(false),playing=ref(false),status=ref('Рация выключена'),speaker=ref(''),volume=ref(.5)
   const transcript=ref<FrostTransmission>()
-  const latest=computed(()=>{const v=current();return frostTransmission(v.route,v.frame,v.demo)})
+  let stage='',turn=0,replay:FrostTransmission|undefined
+  function select(advance=false){
+    const {route,frame,demo}=current()
+    const key=frostStage(route,frame,demo)
+    if(stage!==key){stage=key;turn=0}
+    else if(advance)turn++
+    return frostTransmission(route,frame,demo,turn)
+  }
   let context:AudioContext|undefined,bus:GainNode|undefined
   let job:AbortController|undefined,timer=0,lastKey='',nextAt=0
-  let disposed=false
+  let disposed=false,rotateAt=0
   const cache=new Map<string,AudioBuffer>()
   function unlock(){
     try{
@@ -46,7 +53,7 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
     const clip=await context!.decodeAudioData(bytes)
     signal.throwIfAborted()
     if(!clip.duration||clip.duration>60)throw Error('Некорректная продолжительность записи.')
-    if(cache.size>=20)cache.delete(cache.keys().next().value!)
+    if(cache.size>=26)cache.delete(cache.keys().next().value!)
     cache.set(line.text,clip)
     return clip
   }
@@ -98,9 +105,12 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
         await squelch(signal)
         await pause(450,signal)
       }
+      signal.throwIfAborted()
       lastKey=message.key
+      replay=undefined
       status.value='Канал открыт · ожидание сообщения'
       nextAt=performance.now()+8000
+      rotateAt=performance.now()+25000
     }catch(e){
       if(!signal.aborted){
         status.value=e instanceof Error?e.message:'Не удалось озвучить рацию.'
@@ -125,7 +135,10 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
     const reason=blockReason()
     if(reason){cancel();status.value=reason;return}
     if(job||performance.now()<nextAt)return
-    const message=latest.value
+    let message=replay??select()
+    if(!message.final&&message.key===lastKey&&performance.now()>=rotateAt){
+      message=select(true)
+    }
     if(message.key===lastKey){status.value='Канал открыт · ожидание сообщения';return}
     void transmit(message)
   }
@@ -133,7 +146,7 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
     if(disposed||!open.value)return
     const ready=unlock()
     enabled.value=true
-    transcript.value=latest.value
+    transcript.value=select()
     status.value=ready?'Канал открыт':'Браузер не поддерживает звук'
     if(!timer)timer=window.setInterval(tick,1000)
     tick()
@@ -141,14 +154,15 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
   function disable(){
     enabled.value=false
     clearInterval(timer);timer=0
-    cancel();lastKey='';nextAt=0
+    cancel();lastKey='';nextAt=0;stage='';replay=undefined
     status.value='Рация выключена'
   }
-  function repeat(){
+  function request(advance:boolean){
     if(!enabled.value){enable();return}
     unlock()
     cancel();lastKey='';nextAt=0
-    transcript.value=latest.value
+    replay=advance?select(true):transcript.value??select()
+    transcript.value=replay
     tick()
   }
   watch(open,v=>{if(!v)disable()})
@@ -157,8 +171,8 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
   // route advancement simply selects the newest message when the channel is free.
   watch(revision,()=>{
     if(!enabled.value)return
-    cancel();lastKey='';nextAt=performance.now()+1000
-    transcript.value=latest.value
+    cancel();lastKey='';stage='';replay=undefined;nextAt=performance.now()+1000
+    transcript.value=select()
   },{flush:'post'})
   document.addEventListener('visibilitychange',tick)
   onUnmounted(()=>{
@@ -168,5 +182,5 @@ export function useFrostRadio(open:Ref<boolean>,blocked:Ref<boolean>,revision:Re
     void context?.close().catch(()=>{})
     cache.clear()
   })
-  return {enabled,playing,status,speaker,volume,transcript,enable,disable,repeat}
+  return {enabled,playing,status,speaker,volume,transcript,enable,disable,repeat:()=>request(false),next:()=>request(true)}
 }

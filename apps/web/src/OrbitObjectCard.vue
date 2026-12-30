@@ -2,6 +2,7 @@
 import {computed,ref,onBeforeUnmount} from 'vue'
 import {X,Volume2,Scan,ArrowUpRight,RefreshCw} from '@lucide/vue'
 import type {OrbitObject} from './orbitRegistry'
+import PlaceLocator from './PlaceLocator.vue'
 import OrbitModel from './OrbitModel.vue'
 const props=defineProps<{object:OrbitObject,loading:boolean,partial:boolean,phase:string}>()
 defineEmits<{close:[],project:[],speak:[],refresh:[],missing:[]}>()
@@ -20,7 +21,7 @@ onBeforeUnmount(()=>clearTimeout(previewTimer))
 const rows=computed(()=>{
   const {metadata:m,identity:i,telemetry:t}=props.object
   if(tab.value===1)return {...i,...m,...t}
-  const keys=['Категория','Описание','История миссии','Оператор','Статус SATCAT','Дата запуска','Орбита',
+  const keys=['Статус','Часовой пояс','Высота местности','Погода сейчас','Ветер','Влажность','Валюта','Телефонный код','До выбранной точки','Категория','Описание','История миссии','Оператор','Статус SATCAT','Дата запуска','Орбита',
     'Авиакомпания','Модель','Вылет · справочно','Прилёт · справочно','Тип','Флаг','Страна MMSI','Пункт назначения']
   return {...i,...Object.fromEntries(keys.filter(k=>m[k]).map(k=>[k,m[k]])),...t}
 })
@@ -29,12 +30,13 @@ const sources=computed(()=>[...props.object.sources,...(photo.value?[{name:photo
 </script>
 <template>
   <section class="intel" aria-label="Карточка выбранного объекта">
-    <div class="bar"><span>{{object.kind}} &nbsp; / &nbsp; {{object.id.slice(1).toUpperCase()}}</span>
+    <div class="bar"><span>{{object.kind}} &nbsp; / &nbsp; {{object.placeKind?object.iso||'GEO':object.id.slice(1).toUpperCase()}}</span>
       <button aria-label="Снять выбор" @click="$emit('close')"><X/></button>
     </div>
     <div class="body" ref="body">
       <figure>
-        <a v-if="photo&&!model" :href="photo.source" target="_blank" rel="noopener noreferrer">
+        <PlaceLocator v-if="object.point" :point="object.point" :flag="object.flag"/>
+        <a v-else-if="photo&&!model" :href="photo.source" target="_blank" rel="noopener noreferrer">
           <img :src="photo.src" :alt="object.name" referrerpolicy="no-referrer" @error="$emit('missing')"/>
         </a>
         <OrbitModel v-else-if="model||!loading||previewDue" :key="object.media.model" :model="object.media.model"/>
@@ -63,12 +65,14 @@ const sources=computed(()=>[...props.object.sources,...(photo.value?[{name:photo
         <dl v-if="tab<2">
           <div v-for="(value,key) in rows" :key="key" :class="{long:(value?.length||0)>48}"><dt>{{key}}</dt><dd>{{value}}</dd></div>
         </dl>
-        <template v-else-if="tab===2">
-          <button v-if="photo" class="choice" @click="model=!model">{{model?'Показать снимок':'Показать модель'}}</button>
+        <small v-if="tab<2&&object.point&&object.identity['Население']">Население по справочнику GeoNames. Год оценки может отличаться от даты обновления записи.</small>
+        <template v-if="tab===2">
+          <p v-if="object.point">Жёлтая метка показывает {{object.placeKind==='country'?'ориентировочный центр территории':'координаты населённого пункта'}}.</p>
+          <button v-else-if="photo" class="choice" @click="model=!model">{{model?'Показать снимок':'Показать модель'}}</button>
           <p v-else-if="!loading">Подтверждённое фото недоступно.</p>
-          <p>{{object.media.caption}}. Внешний вид и масштаб могут отличаться.</p>
+          <p v-if="!object.point">{{object.media.caption}}. Внешний вид и масштаб могут отличаться.</p>
         </template>
-        <template v-else>
+        <template v-else-if="tab===3">
           <a v-for="s in sources" :key="s.url" class="source" :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}}<ArrowUpRight/></a>
           <p v-if="object.identity.NORAD">Положение и скорость рассчитаны по SGP4. Данные UCS относятся к архиву и могут устареть.</p>
           <p v-if="object.identity.MMSI">Страна выдачи MMSI может отличаться от текущего флага.</p>
@@ -94,6 +98,7 @@ h2{font:800 21px/1.25 var(--body);margin:10px 16px 0}
 .actions{padding:12px 16px}
 .actions button,.choice{flex:1;justify-content:center;background:#232323;padding:9px 5px;font-weight:700}
 .actions button:first-child{background:var(--accent);color:#101010}
+.intel figure :deep(svg){width:100%;height:100%}
 .intel :deep(svg){width:16px;height:16px}
 .tabs{font-size:11px;padding:0 10px;border-bottom:1px solid #333;position:sticky;top:0;background:#0d0d0d;gap:2px}
 .tabs button{padding:10px 1px;border-radius:0;border-bottom:2px solid transparent;color:#bbb}

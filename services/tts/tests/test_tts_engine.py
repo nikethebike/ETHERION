@@ -122,6 +122,12 @@ class TTSEngineTests(unittest.TestCase):
             self.engine.prepare(profile.profile_id)
         self.mock_loader.assert_not_called()
 
+    def test_russian_prompt_prepared_for_both_generation_methods(self):
+        for profile, generate in (("etherion_clone_01", self.fake_model.generate_voice_clone),
+                                  ("etherion_male_02", self.fake_model.generate_voice_design)):
+            self.engine.generate("Каталог МКС 12000", profile)
+            self.assertEqual(generate.call_args.kwargs["text"], "КаталОг эм ка эс двенадцать тысяч")
+
     def test_voice_clone_uses_fp32(self):
         self.engine.generate(
             "Тест клонирования.",

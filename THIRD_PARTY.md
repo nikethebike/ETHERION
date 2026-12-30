@@ -4,6 +4,8 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| Гидрометцентр России и УкрГМЦ | Сводки и прогнозы гидрологических явлений | [Росгидромет](https://meteoinfo.ru/) · [Ежедневный обзор УкрГМЦ](https://www.meteo.gov.ua/ua/Shchodenna-hidrolohichna-situaciya) · [Предупреждения](https://www.meteo.gov.ua/ua/Hidrolohichni-poperedzhennya) |
+| pdfplumber и Beautiful Soup | Извлечение таблиц PDF и текста HTML | [pdfplumber](https://github.com/jsvine/pdfplumber) · [Beautiful Soup](https://www.crummy.com/software/BeautifulSoup/) |
 | IAEA PRIS и Global Energy Monitor | Годовая выработка по странам и каталог энергоблоков | [PRIS](https://pris-stats.iaea.org/) · [Global Nuclear Power Tracker](https://globalenergymonitor.org/projects/global-nuclear-power-tracker/) |
 | OpenRailwayMap | Железнодорожный слой | [Стиль CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) · [Условия использования](https://wiki.openstreetmap.org/wiki/OpenRailwayMap/API) |
 | © OpenStreetMap contributors | Геоданные путей и выборка площадок в stadiums.json и orbitWorld.ts | [ODbL 1.0](https://www.openstreetmap.org/copyright) · [Overpass](https://overpass-api.de/) |
@@ -13,7 +15,8 @@
 | TeleGeography | Схематичные трассы кабелей | [Submarine Cable Map](https://www.submarinecablemap.com/) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Google Public Data | Координаты стран, преобразованные в JSON с порядком долгота, широта | [countries.csv](https://developers.google.com/public-data/docs/canonical/countries_csv) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Georgia Tech IODA, RIPE NCC, Cloudflare | Индикаторы доступности и маршрутизации | [IODA](https://api.ioda.inetintel.cc.gatech.edu/v2/) · [RIPEstat](https://stat.ripe.net/) · [Radar](https://radar.cloudflare.com/) |
-| GDELT Project | Ссылки и координаты публикаций | [GDELT 2.0 Events](https://data.gdeltproject.org/gdeltv2/lastupdate.txt) |
+| Региональные RSS | Заголовки, даты и ссылки на оригиналы. Права принадлежат издателям. | [interfax.ru](https://www.interfax.ru/rss) · [kommersant.ru](https://www.kommersant.ru/rss/news.xml) · [lenta.ru](https://lenta.ru/rss/news) · [fontanka.ru](https://www.fontanka.ru/rss-feeds/rss.xml) · [ngs.ru](https://ngs.ru/rss-feeds/rss.xml) · [74.ru](https://74.ru/rss-feeds/rss.xml) · [161.ru](https://161.ru/rss-feeds/rss.xml) · [e1.ru](https://www.e1.ru/rss-feeds/rss.xml) · [pravda.com.ua](https://www.pravda.com.ua/rss/) · [ukrinform.ua](https://www.ukrinform.ua/rss/block-lastnews) · [ukrinform.ua](https://www.ukrinform.ua/rss/rubric-regions) · [032.ua](https://www.032.ua/rss) · [057.ua](https://www.057.ua/rss) · [048.ua](https://www.048.ua/rss) · [44.ua](https://www.44.ua/rss) · [056.ua](https://www.056.ua/rss) |
+| GDELT Project | Координаты событий, заголовки и ссылки на публикации | [GDELT 2.0 Events](https://data.gdeltproject.org/gdeltv2/lastupdate.txt) · [GKG PAGE_TITLE](https://blog.gdeltproject.org/gkg-2-0-now-includes-page-titles/) |
 | Google Public DNS | Разрешение домена по запросу | [DNS over HTTPS](https://developers.google.com/speed/public-dns/docs/doh/json) |
 | NOAA GFS и GOES-R GLM | Прогнозные поля и наблюдения вспышек молний | [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) · [GOES](https://registry.opendata.aws/noaa-goes/) |
 | NIFC / WFIGS | Периметры природных пожаров США | [Interagency Perimeters](https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters/FeatureServer/0) |
@@ -34,7 +37,7 @@
 | Powered by TfL Open Data | Лондонские дорожные камеры JamCam | [Условия TfL](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) |
 | hls.js | Воспроизведение HLS | [Apache 2.0](https://github.com/video-dev/hls.js/blob/master/LICENSE) |
 | Fintraffic / Digitraffic | Каталог дорожных камер Финляндии, фотографии и температура воздуха. Названия станций отформатированы, снимки и замеры сопоставлены по времени | [Источник](https://www.digitraffic.fi/en/road-traffic/#weather-cameras) · [Условия](https://www.digitraffic.fi/en/terms-of-service/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| GeoNames | Локальный индекс населённых пунктов для «Орбиты» | [Выгрузки GeoNames](https://download.geonames.org/export/dump/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Описание изменений](services/voice/src/data/README.md) |
+| GeoNames | Мировой и региональный индексы населённых пунктов, карточки стран и территорий для «Орбиты» | [Выгрузки GeoNames](https://download.geonames.org/export/dump/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Описание изменений](services/voice/src/data/README.md) |
 | Vue, TypeScript, Vite, Playwright, Lucide | Веб-клиент и тесты | [Список пакетов](apps/web/package.json), [версии и лицензии](apps/web/package-lock.json) |
 | Manrope, Inter, IBM Plex Mono | Локальные шрифты HNDS | [Fontsource](https://fontsource.org/), файлы лицензий включены в сборку |
 | aiohttp | Локальный API | [Проект](https://github.com/aio-libs/aiohttp) |

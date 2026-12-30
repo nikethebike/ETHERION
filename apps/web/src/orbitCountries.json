@@ -1,0 +1,4252 @@
+{
+  "AD": {
+    "iso3": "AND",
+    "numeric": "020",
+    "name": "Andorra",
+    "capital": "Andorra la Vella",
+    "area": 468.0,
+    "population": 82904,
+    "continent": "EU",
+    "domain": ".ad",
+    "currency": "EUR",
+    "phone": "376",
+    "id": "3041565",
+    "point": [
+      1.601554,
+      42.546245
+    ]
+  },
+  "AE": {
+    "iso3": "ARE",
+    "numeric": "784",
+    "name": "United Arab Emirates",
+    "capital": "Abu Dhabi",
+    "area": 82880.0,
+    "population": 11513149,
+    "continent": "AS",
+    "domain": ".ae",
+    "currency": "AED",
+    "phone": "971",
+    "id": "290557",
+    "point": [
+      53.847818,
+      23.424076
+    ]
+  },
+  "AF": {
+    "iso3": "AFG",
+    "numeric": "004",
+    "name": "Afghanistan",
+    "capital": "Kabul",
+    "area": 647500.0,
+    "population": 43844111,
+    "continent": "AS",
+    "domain": ".af",
+    "currency": "AFN",
+    "phone": "93",
+    "id": "1149361",
+    "point": [
+      67.709953,
+      33.93911
+    ]
+  },
+  "AG": {
+    "iso3": "ATG",
+    "numeric": "028",
+    "name": "Antigua and Barbuda",
+    "capital": "St. John's",
+    "area": 443.0,
+    "population": 94209,
+    "continent": "NA",
+    "domain": ".ag",
+    "currency": "XCD",
+    "phone": "+1-268",
+    "id": "3576396",
+    "point": [
+      -61.796428,
+      17.060816
+    ]
+  },
+  "AI": {
+    "iso3": "AIA",
+    "numeric": "660",
+    "name": "Anguilla",
+    "capital": "The Valley",
+    "area": 102.0,
+    "population": 13254,
+    "continent": "NA",
+    "domain": ".ai",
+    "currency": "XCD",
+    "phone": "+1-264",
+    "id": "3573511",
+    "point": [
+      -63.068615,
+      18.220554
+    ]
+  },
+  "AL": {
+    "iso3": "ALB",
+    "numeric": "008",
+    "name": "Albania",
+    "capital": "Tirana",
+    "area": 28748.0,
+    "population": 2349580,
+    "continent": "EU",
+    "domain": ".al",
+    "currency": "ALL",
+    "phone": "355",
+    "id": "783754",
+    "point": [
+      20.168331,
+      41.153332
+    ]
+  },
+  "AM": {
+    "iso3": "ARM",
+    "numeric": "051",
+    "name": "Armenia",
+    "capital": "Yerevan",
+    "area": 29800.0,
+    "population": 3086700,
+    "continent": "AS",
+    "domain": ".am",
+    "currency": "AMD",
+    "phone": "374",
+    "id": "174982",
+    "point": [
+      45.038189,
+      40.069099
+    ]
+  },
+  "AO": {
+    "iso3": "AGO",
+    "numeric": "024",
+    "name": "Angola",
+    "capital": "Luanda",
+    "area": 1246700.0,
+    "population": 39040039,
+    "continent": "AF",
+    "domain": ".ao",
+    "currency": "AOA",
+    "phone": "244",
+    "id": "3351879",
+    "point": [
+      17.873887,
+      -11.202692
+    ]
+  },
+  "AQ": {
+    "iso3": "ATA",
+    "numeric": "010",
+    "name": "Antarctica",
+    "capital": "",
+    "area": 14000000.0,
+    "population": 0,
+    "continent": "AN",
+    "domain": ".aq",
+    "currency": "",
+    "phone": "",
+    "id": "6697173",
+    "point": [
+      -0.071389,
+      -75.250973
+    ]
+  },
+  "AR": {
+    "iso3": "ARG",
+    "numeric": "032",
+    "name": "Argentina",
+    "capital": "Buenos Aires",
+    "area": 2766890.0,
+    "population": 45851378,
+    "continent": "SA",
+    "domain": ".ar",
+    "currency": "ARS",
+    "phone": "54",
+    "id": "3865483",
+    "point": [
+      -63.616672,
+      -38.416097
+    ]
+  },
+  "AS": {
+    "iso3": "ASM",
+    "numeric": "016",
+    "name": "American Samoa",
+    "capital": "Pago Pago",
+    "area": 199.0,
+    "population": 46029,
+    "continent": "OC",
+    "domain": ".as",
+    "currency": "USD",
+    "phone": "+1-684",
+    "id": "5880801",
+    "point": [
+      -170.132217,
+      -14.270972
+    ]
+  },
+  "AT": {
+    "iso3": "AUT",
+    "numeric": "040",
+    "name": "Austria",
+    "capital": "Vienna",
+    "area": 83858.0,
+    "population": 9208163,
+    "continent": "EU",
+    "domain": ".at",
+    "currency": "EUR",
+    "phone": "43",
+    "id": "2782113",
+    "point": [
+      14.550072,
+      47.516231
+    ]
+  },
+  "AU": {
+    "iso3": "AUS",
+    "numeric": "036",
+    "name": "Australia",
+    "capital": "Canberra",
+    "area": 7686850.0,
+    "population": 27614411,
+    "continent": "OC",
+    "domain": ".au",
+    "currency": "AUD",
+    "phone": "61",
+    "id": "2077456",
+    "point": [
+      133.775136,
+      -25.274398
+    ]
+  },
+  "AW": {
+    "iso3": "ABW",
+    "numeric": "533",
+    "name": "Aruba",
+    "capital": "Oranjestad",
+    "area": 180.0,
+    "population": 108785,
+    "continent": "NA",
+    "domain": ".aw",
+    "currency": "AWG",
+    "phone": "297",
+    "id": "3577279",
+    "point": [
+      -69.968338,
+      12.52111
+    ]
+  },
+  "AX": {
+    "iso3": "ALA",
+    "numeric": "248",
+    "name": "Aland Islands",
+    "capital": "Mariehamn",
+    "area": 1580.0,
+    "population": 26711,
+    "continent": "EU",
+    "domain": ".ax",
+    "currency": "EUR",
+    "phone": "+358-18",
+    "id": "661882",
+    "point": [
+      19.94,
+      60.1
+    ]
+  },
+  "AZ": {
+    "iso3": "AZE",
+    "numeric": "031",
+    "name": "Azerbaijan",
+    "capital": "Baku",
+    "area": 86600.0,
+    "population": 10246996,
+    "continent": "AS",
+    "domain": ".az",
+    "currency": "AZN",
+    "phone": "994",
+    "id": "587116",
+    "point": [
+      47.576927,
+      40.143105
+    ]
+  },
+  "BA": {
+    "iso3": "BIH",
+    "numeric": "070",
+    "name": "Bosnia and Herzegovina",
+    "capital": "Sarajevo",
+    "area": 51129.0,
+    "population": 3140095,
+    "continent": "EU",
+    "domain": ".ba",
+    "currency": "BAM",
+    "phone": "387",
+    "id": "3277605",
+    "point": [
+      17.679076,
+      43.915886
+    ]
+  },
+  "BB": {
+    "iso3": "BRB",
+    "numeric": "052",
+    "name": "Barbados",
+    "capital": "Bridgetown",
+    "area": 431.0,
+    "population": 282623,
+    "continent": "NA",
+    "domain": ".bb",
+    "currency": "BBD",
+    "phone": "+1-246",
+    "id": "3374084",
+    "point": [
+      -59.543198,
+      13.193887
+    ]
+  },
+  "BD": {
+    "iso3": "BGD",
+    "numeric": "050",
+    "name": "Bangladesh",
+    "capital": "Dhaka",
+    "area": 144000.0,
+    "population": 175686899,
+    "continent": "AS",
+    "domain": ".bd",
+    "currency": "BDT",
+    "phone": "880",
+    "id": "1210997",
+    "point": [
+      90.356331,
+      23.684994
+    ]
+  },
+  "BE": {
+    "iso3": "BEL",
+    "numeric": "056",
+    "name": "Belgium",
+    "capital": "Brussels",
+    "area": 30510.0,
+    "population": 11941781,
+    "continent": "EU",
+    "domain": ".be",
+    "currency": "EUR",
+    "phone": "32",
+    "id": "2802361",
+    "point": [
+      4.469936,
+      50.503887
+    ]
+  },
+  "BF": {
+    "iso3": "BFA",
+    "numeric": "854",
+    "name": "Burkina Faso",
+    "capital": "Ouagadougou",
+    "area": 274200.0,
+    "population": 24074580,
+    "continent": "AF",
+    "domain": ".bf",
+    "currency": "XOF",
+    "phone": "226",
+    "id": "2361809",
+    "point": [
+      -1.561593,
+      12.238333
+    ]
+  },
+  "BG": {
+    "iso3": "BGR",
+    "numeric": "100",
+    "name": "Bulgaria",
+    "capital": "Sofia",
+    "area": 110910.0,
+    "population": 6433302,
+    "continent": "EU",
+    "domain": ".bg",
+    "currency": "BGN",
+    "phone": "359",
+    "id": "732800",
+    "point": [
+      25.48583,
+      42.733883
+    ]
+  },
+  "BH": {
+    "iso3": "BHR",
+    "numeric": "048",
+    "name": "Bahrain",
+    "capital": "Manama",
+    "area": 800.0,
+    "population": 1600366,
+    "continent": "AS",
+    "domain": ".bh",
+    "currency": "BHD",
+    "phone": "973",
+    "id": "290291",
+    "point": [
+      50.637772,
+      25.930414
+    ]
+  },
+  "BI": {
+    "iso3": "BDI",
+    "numeric": "108",
+    "name": "Burundi",
+    "capital": "Gitega",
+    "area": 27830.0,
+    "population": 14390003,
+    "continent": "AF",
+    "domain": ".bi",
+    "currency": "BIF",
+    "phone": "257",
+    "id": "433561",
+    "point": [
+      29.918886,
+      -3.373056
+    ]
+  },
+  "BJ": {
+    "iso3": "BEN",
+    "numeric": "204",
+    "name": "Benin",
+    "capital": "Porto-Novo",
+    "area": 112620.0,
+    "population": 14814460,
+    "continent": "AF",
+    "domain": ".bj",
+    "currency": "XOF",
+    "phone": "229",
+    "id": "2395170",
+    "point": [
+      2.315834,
+      9.30769
+    ]
+  },
+  "BL": {
+    "iso3": "BLM",
+    "numeric": "652",
+    "name": "Saint Barthelemy",
+    "capital": "Gustavia",
+    "area": 21.0,
+    "population": 8450,
+    "continent": "NA",
+    "domain": ".gp",
+    "currency": "EUR",
+    "phone": "590",
+    "id": "3578476",
+    "point": [
+      -62.85,
+      17.9
+    ]
+  },
+  "BM": {
+    "iso3": "BMU",
+    "numeric": "060",
+    "name": "Bermuda",
+    "capital": "Hamilton",
+    "area": 53.0,
+    "population": 64555,
+    "continent": "NA",
+    "domain": ".bm",
+    "currency": "BMD",
+    "phone": "+1-441",
+    "id": "3573345",
+    "point": [
+      -64.75737,
+      32.321384
+    ]
+  },
+  "BN": {
+    "iso3": "BRN",
+    "numeric": "096",
+    "name": "Brunei",
+    "capital": "Bandar Seri Begawan",
+    "area": 5770.0,
+    "population": 466330,
+    "continent": "AS",
+    "domain": ".bn",
+    "currency": "BND",
+    "phone": "673",
+    "id": "1820814",
+    "point": [
+      114.727669,
+      4.535277
+    ]
+  },
+  "BO": {
+    "iso3": "BOL",
+    "numeric": "068",
+    "name": "Bolivia",
+    "capital": "Sucre",
+    "area": 1098580.0,
+    "population": 12581843,
+    "continent": "SA",
+    "domain": ".bo",
+    "currency": "BOB",
+    "phone": "591",
+    "id": "3923057",
+    "point": [
+      -63.588653,
+      -16.290154
+    ]
+  },
+  "BQ": {
+    "iso3": "BES",
+    "numeric": "535",
+    "name": "Bonaire, Saint Eustatius and Saba ",
+    "capital": "",
+    "area": 328.0,
+    "population": 18012,
+    "continent": "NA",
+    "domain": ".bq",
+    "currency": "USD",
+    "phone": "599",
+    "id": "7626844",
+    "point": [
+      -68.28,
+      12.15
+    ]
+  },
+  "BR": {
+    "iso3": "BRA",
+    "numeric": "076",
+    "name": "Brazil",
+    "capital": "Brasilia",
+    "area": 8511965.0,
+    "population": 212812405,
+    "continent": "SA",
+    "domain": ".br",
+    "currency": "BRL",
+    "phone": "55",
+    "id": "3469034",
+    "point": [
+      -51.92528,
+      -14.235004
+    ]
+  },
+  "BS": {
+    "iso3": "BHS",
+    "numeric": "044",
+    "name": "Bahamas",
+    "capital": "Nassau",
+    "area": 13940.0,
+    "population": 403033,
+    "continent": "NA",
+    "domain": ".bs",
+    "currency": "BSD",
+    "phone": "+1-242",
+    "id": "3572887",
+    "point": [
+      -77.39628,
+      25.03428
+    ]
+  },
+  "BT": {
+    "iso3": "BTN",
+    "numeric": "064",
+    "name": "Bhutan",
+    "capital": "Thimphu",
+    "area": 38390.0,
+    "population": 796682,
+    "continent": "AS",
+    "domain": ".bt",
+    "currency": "BTN",
+    "phone": "975",
+    "id": "1252634",
+    "point": [
+      90.433601,
+      27.514162
+    ]
+  },
+  "BV": {
+    "iso3": "BVT",
+    "numeric": "074",
+    "name": "Bouvet Island",
+    "capital": "",
+    "area": 49.0,
+    "population": 0,
+    "continent": "AN",
+    "domain": ".bv",
+    "currency": "NOK",
+    "phone": "",
+    "id": "3371123",
+    "point": [
+      3.413194,
+      -54.423199
+    ]
+  },
+  "BW": {
+    "iso3": "BWA",
+    "numeric": "072",
+    "name": "Botswana",
+    "capital": "Gaborone",
+    "area": 600370.0,
+    "population": 2562122,
+    "continent": "AF",
+    "domain": ".bw",
+    "currency": "BWP",
+    "phone": "267",
+    "id": "933860",
+    "point": [
+      24.684866,
+      -22.328474
+    ]
+  },
+  "BY": {
+    "iso3": "BLR",
+    "numeric": "112",
+    "name": "Belarus",
+    "capital": "Minsk",
+    "area": 207600.0,
+    "population": 9085991,
+    "continent": "EU",
+    "domain": ".by",
+    "currency": "BYN",
+    "phone": "375",
+    "id": "630336",
+    "point": [
+      27.953389,
+      53.709807
+    ]
+  },
+  "BZ": {
+    "iso3": "BLZ",
+    "numeric": "084",
+    "name": "Belize",
+    "capital": "Belmopan",
+    "area": 22966.0,
+    "population": 422924,
+    "continent": "NA",
+    "domain": ".bz",
+    "currency": "BZD",
+    "phone": "501",
+    "id": "3582678",
+    "point": [
+      -88.49765,
+      17.189877
+    ]
+  },
+  "CA": {
+    "iso3": "CAN",
+    "numeric": "124",
+    "name": "Canada",
+    "capital": "Ottawa",
+    "area": 9984670.0,
+    "population": 41651653,
+    "continent": "NA",
+    "domain": ".ca",
+    "currency": "CAD",
+    "phone": "1",
+    "id": "6251999",
+    "point": [
+      -106.346771,
+      56.130366
+    ]
+  },
+  "CC": {
+    "iso3": "CCK",
+    "numeric": "166",
+    "name": "Cocos Islands",
+    "capital": "West Island",
+    "area": 14.0,
+    "population": 628,
+    "continent": "AS",
+    "domain": ".cc",
+    "currency": "AUD",
+    "phone": "61",
+    "id": "1547376",
+    "point": [
+      96.870956,
+      -12.164165
+    ]
+  },
+  "CD": {
+    "iso3": "COD",
+    "numeric": "180",
+    "name": "Democratic Republic of the Congo",
+    "capital": "Kinshasa",
+    "area": 2345410.0,
+    "population": 112832473,
+    "continent": "AF",
+    "domain": ".cd",
+    "currency": "CDF",
+    "phone": "243",
+    "id": "203312",
+    "point": [
+      21.758664,
+      -4.038333
+    ]
+  },
+  "CF": {
+    "iso3": "CAF",
+    "numeric": "140",
+    "name": "Central African Republic",
+    "capital": "Bangui",
+    "area": 622984.0,
+    "population": 5513282,
+    "continent": "AF",
+    "domain": ".cf",
+    "currency": "XAF",
+    "phone": "236",
+    "id": "239880",
+    "point": [
+      20.939444,
+      6.611111
+    ]
+  },
+  "CG": {
+    "iso3": "COG",
+    "numeric": "178",
+    "name": "Republic of the Congo",
+    "capital": "Brazzaville",
+    "area": 342000.0,
+    "population": 6484437,
+    "continent": "AF",
+    "domain": ".cg",
+    "currency": "XAF",
+    "phone": "242",
+    "id": "2260494",
+    "point": [
+      15.827659,
+      -0.228021
+    ]
+  },
+  "CH": {
+    "iso3": "CHE",
+    "numeric": "756",
+    "name": "Switzerland",
+    "capital": "Bern",
+    "area": 41290.0,
+    "population": 9092436,
+    "continent": "EU",
+    "domain": ".ch",
+    "currency": "CHF",
+    "phone": "41",
+    "id": "2658434",
+    "point": [
+      8.227512,
+      46.818188
+    ]
+  },
+  "CI": {
+    "iso3": "CIV",
+    "numeric": "384",
+    "name": "Ivory Coast",
+    "capital": "Yamoussoukro",
+    "area": 322460.0,
+    "population": 32711547,
+    "continent": "AF",
+    "domain": ".ci",
+    "currency": "XOF",
+    "phone": "225",
+    "id": "2287781",
+    "point": [
+      -5.54708,
+      7.539989
+    ]
+  },
+  "CK": {
+    "iso3": "COK",
+    "numeric": "184",
+    "name": "Cook Islands",
+    "capital": "Avarua",
+    "area": 240.0,
+    "population": 21388,
+    "continent": "OC",
+    "domain": ".ck",
+    "currency": "NZD",
+    "phone": "682",
+    "id": "1899402",
+    "point": [
+      -159.777671,
+      -21.236736
+    ]
+  },
+  "CL": {
+    "iso3": "CHL",
+    "numeric": "152",
+    "name": "Chile",
+    "capital": "Santiago",
+    "area": 756950.0,
+    "population": 19859921,
+    "continent": "SA",
+    "domain": ".cl",
+    "currency": "CLP",
+    "phone": "56",
+    "id": "3895114",
+    "point": [
+      -71.542969,
+      -35.675147
+    ]
+  },
+  "CM": {
+    "iso3": "CMR",
+    "numeric": "120",
+    "name": "Cameroon",
+    "capital": "Yaounde",
+    "area": 475440.0,
+    "population": 29879337,
+    "continent": "AF",
+    "domain": ".cm",
+    "currency": "XAF",
+    "phone": "237",
+    "id": "2233387",
+    "point": [
+      12.354722,
+      7.369722
+    ]
+  },
+  "CN": {
+    "iso3": "CHN",
+    "numeric": "156",
+    "name": "China",
+    "capital": "Beijing",
+    "area": 9596960.0,
+    "population": 1406585000,
+    "continent": "AS",
+    "domain": ".cn",
+    "currency": "CNY",
+    "phone": "86",
+    "id": "1814991",
+    "point": [
+      104.195397,
+      35.86166
+    ]
+  },
+  "CO": {
+    "iso3": "COL",
+    "numeric": "170",
+    "name": "Colombia",
+    "capital": "Bogota",
+    "area": 1138910.0,
+    "population": 53425635,
+    "continent": "SA",
+    "domain": ".co",
+    "currency": "COP",
+    "phone": "57",
+    "id": "3686110",
+    "point": [
+      -74.297333,
+      4.570868
+    ]
+  },
+  "CR": {
+    "iso3": "CRI",
+    "numeric": "188",
+    "name": "Costa Rica",
+    "capital": "San Jose",
+    "area": 51100.0,
+    "population": 5152950,
+    "continent": "NA",
+    "domain": ".cr",
+    "currency": "CRC",
+    "phone": "506",
+    "id": "3624060",
+    "point": [
+      -83.753428,
+      9.748917
+    ]
+  },
+  "CU": {
+    "iso3": "CUB",
+    "numeric": "192",
+    "name": "Cuba",
+    "capital": "Havana",
+    "area": 110860.0,
+    "population": 10937203,
+    "continent": "NA",
+    "domain": ".cu",
+    "currency": "CUP",
+    "phone": "53",
+    "id": "3562981",
+    "point": [
+      -77.781167,
+      21.521757
+    ]
+  },
+  "CV": {
+    "iso3": "CPV",
+    "numeric": "132",
+    "name": "Cabo Verde",
+    "capital": "Praia",
+    "area": 4033.0,
+    "population": 527326,
+    "continent": "AF",
+    "domain": ".cv",
+    "currency": "CVE",
+    "phone": "238",
+    "id": "3374766",
+    "point": [
+      -24.013197,
+      16.002082
+    ]
+  },
+  "CW": {
+    "iso3": "CUW",
+    "numeric": "531",
+    "name": "Curacao",
+    "capital": " Willemstad",
+    "area": 444.0,
+    "population": 156263,
+    "continent": "NA",
+    "domain": ".cw",
+    "currency": "XCG",
+    "phone": "599",
+    "id": "7626836",
+    "point": [
+      -68.97,
+      12.17
+    ]
+  },
+  "CX": {
+    "iso3": "CXR",
+    "numeric": "162",
+    "name": "Christmas Island",
+    "capital": "Flying Fish Cove",
+    "area": 135.0,
+    "population": 1500,
+    "continent": "OC",
+    "domain": ".cx",
+    "currency": "AUD",
+    "phone": "61",
+    "id": "2078138",
+    "point": [
+      105.690449,
+      -10.447525
+    ]
+  },
+  "CY": {
+    "iso3": "CYP",
+    "numeric": "196",
+    "name": "Cyprus",
+    "capital": "Nicosia",
+    "area": 9250.0,
+    "population": 1370754,
+    "continent": "EU",
+    "domain": ".cy",
+    "currency": "EUR",
+    "phone": "357",
+    "id": "146669",
+    "point": [
+      33.429859,
+      35.126413
+    ]
+  },
+  "CZ": {
+    "iso3": "CZE",
+    "numeric": "203",
+    "name": "Czechia",
+    "capital": "Prague",
+    "area": 78866.0,
+    "population": 10886878,
+    "continent": "EU",
+    "domain": ".cz",
+    "currency": "CZK",
+    "phone": "420",
+    "id": "3077311",
+    "point": [
+      15.472962,
+      49.817492
+    ]
+  },
+  "DE": {
+    "iso3": "DEU",
+    "numeric": "276",
+    "name": "Germany",
+    "capital": "Berlin",
+    "area": 357021.0,
+    "population": 83491249,
+    "continent": "EU",
+    "domain": ".de",
+    "currency": "EUR",
+    "phone": "49",
+    "id": "2921044",
+    "point": [
+      10.451526,
+      51.165691
+    ]
+  },
+  "DJ": {
+    "iso3": "DJI",
+    "numeric": "262",
+    "name": "Djibouti",
+    "capital": "Djibouti",
+    "area": 23000.0,
+    "population": 1184076,
+    "continent": "AF",
+    "domain": ".dj",
+    "currency": "DJF",
+    "phone": "253",
+    "id": "223816",
+    "point": [
+      42.590275,
+      11.825138
+    ]
+  },
+  "DK": {
+    "iso3": "DNK",
+    "numeric": "208",
+    "name": "Denmark",
+    "capital": "Copenhagen",
+    "area": 43094.0,
+    "population": 6009169,
+    "continent": "EU",
+    "domain": ".dk",
+    "currency": "DKK",
+    "phone": "45",
+    "id": "2623032",
+    "point": [
+      9.501785,
+      56.26392
+    ]
+  },
+  "DM": {
+    "iso3": "DMA",
+    "numeric": "212",
+    "name": "Dominica",
+    "capital": "Roseau",
+    "area": 754.0,
+    "population": 65871,
+    "continent": "NA",
+    "domain": ".dm",
+    "currency": "XCD",
+    "phone": "+1-767",
+    "id": "3575830",
+    "point": [
+      -61.370976,
+      15.414999
+    ]
+  },
+  "DO": {
+    "iso3": "DOM",
+    "numeric": "214",
+    "name": "Dominican Republic",
+    "capital": "Santo Domingo",
+    "area": 48730.0,
+    "population": 11520487,
+    "continent": "NA",
+    "domain": ".do",
+    "currency": "DOP",
+    "phone": "+1-809 and 1-829",
+    "id": "3508796",
+    "point": [
+      -70.162651,
+      18.735693
+    ]
+  },
+  "DZ": {
+    "iso3": "DZA",
+    "numeric": "012",
+    "name": "Algeria",
+    "capital": "Algiers",
+    "area": 2381740.0,
+    "population": 47435312,
+    "continent": "AF",
+    "domain": ".dz",
+    "currency": "DZD",
+    "phone": "213",
+    "id": "2589581",
+    "point": [
+      1.659626,
+      28.033886
+    ]
+  },
+  "EC": {
+    "iso3": "ECU",
+    "numeric": "218",
+    "name": "Ecuador",
+    "capital": "Quito",
+    "area": 256370.0,
+    "population": 18289896,
+    "continent": "SA",
+    "domain": ".ec",
+    "currency": "USD",
+    "phone": "593",
+    "id": "3658394",
+    "point": [
+      -78.183406,
+      -1.831239
+    ]
+  },
+  "EE": {
+    "iso3": "EST",
+    "numeric": "233",
+    "name": "Estonia",
+    "capital": "Tallinn",
+    "area": 45226.0,
+    "population": 1366475,
+    "continent": "EU",
+    "domain": ".ee",
+    "currency": "EUR",
+    "phone": "372",
+    "id": "453733",
+    "point": [
+      25.013607,
+      58.595272
+    ]
+  },
+  "EG": {
+    "iso3": "EGY",
+    "numeric": "818",
+    "name": "Egypt",
+    "capital": "Cairo",
+    "area": 1001450.0,
+    "population": 118365995,
+    "continent": "AF",
+    "domain": ".eg",
+    "currency": "EGP",
+    "phone": "20",
+    "id": "357994",
+    "point": [
+      30.802498,
+      26.820553
+    ]
+  },
+  "EH": {
+    "iso3": "ESH",
+    "numeric": "732",
+    "name": "Western Sahara",
+    "capital": "El-Aaiun",
+    "area": 266000.0,
+    "population": 273008,
+    "continent": "AF",
+    "domain": ".eh",
+    "currency": "MAD",
+    "phone": "212",
+    "id": "2461445",
+    "point": [
+      -12.885834,
+      24.215527
+    ]
+  },
+  "ER": {
+    "iso3": "ERI",
+    "numeric": "232",
+    "name": "Eritrea",
+    "capital": "Asmara",
+    "area": 121320.0,
+    "population": 3607003,
+    "continent": "AF",
+    "domain": ".er",
+    "currency": "ERN",
+    "phone": "291",
+    "id": "338010",
+    "point": [
+      39.782334,
+      15.179384
+    ]
+  },
+  "ES": {
+    "iso3": "ESP",
+    "numeric": "724",
+    "name": "Spain",
+    "capital": "Madrid",
+    "area": 504782.0,
+    "population": 49355143,
+    "continent": "EU",
+    "domain": ".es",
+    "currency": "EUR",
+    "phone": "34",
+    "id": "2510769",
+    "point": [
+      -3.74922,
+      40.463667
+    ]
+  },
+  "ET": {
+    "iso3": "ETH",
+    "numeric": "231",
+    "name": "Ethiopia",
+    "capital": "Addis Ababa",
+    "area": 1127127.0,
+    "population": 135472051,
+    "continent": "AF",
+    "domain": ".et",
+    "currency": "ETB",
+    "phone": "251",
+    "id": "337996",
+    "point": [
+      40.489673,
+      9.145
+    ]
+  },
+  "FI": {
+    "iso3": "FIN",
+    "numeric": "246",
+    "name": "Finland",
+    "capital": "Helsinki",
+    "area": 337030.0,
+    "population": 5646436,
+    "continent": "EU",
+    "domain": ".fi",
+    "currency": "EUR",
+    "phone": "358",
+    "id": "660013",
+    "point": [
+      25.748151,
+      61.92411
+    ]
+  },
+  "FJ": {
+    "iso3": "FJI",
+    "numeric": "242",
+    "name": "Fiji",
+    "capital": "Suva",
+    "area": 18270.0,
+    "population": 933154,
+    "continent": "OC",
+    "domain": ".fj",
+    "currency": "FJD",
+    "phone": "679",
+    "id": "2205218",
+    "point": [
+      179.414413,
+      -16.578193
+    ]
+  },
+  "FK": {
+    "iso3": "FLK",
+    "numeric": "238",
+    "name": "Falkland Islands",
+    "capital": "Stanley",
+    "area": 12173.0,
+    "population": 2638,
+    "continent": "SA",
+    "domain": ".fk",
+    "currency": "FKP",
+    "phone": "500",
+    "id": "3474414",
+    "point": [
+      -59.523613,
+      -51.796253
+    ]
+  },
+  "FM": {
+    "iso3": "FSM",
+    "numeric": "583",
+    "name": "Micronesia",
+    "capital": "Palikir",
+    "area": 702.0,
+    "population": 113683,
+    "continent": "OC",
+    "domain": ".fm",
+    "currency": "USD",
+    "phone": "691",
+    "id": "2081918",
+    "point": [
+      150.550812,
+      7.425554
+    ]
+  },
+  "FO": {
+    "iso3": "FRO",
+    "numeric": "234",
+    "name": "Faroe Islands",
+    "capital": "Torshavn",
+    "area": 1399.0,
+    "population": 54900,
+    "continent": "EU",
+    "domain": ".fo",
+    "currency": "DKK",
+    "phone": "298",
+    "id": "2622320",
+    "point": [
+      -6.911806,
+      61.892635
+    ]
+  },
+  "FR": {
+    "iso3": "FRA",
+    "numeric": "250",
+    "name": "France",
+    "capital": "Paris",
+    "area": 547030.0,
+    "population": 68720337,
+    "continent": "EU",
+    "domain": ".fr",
+    "currency": "EUR",
+    "phone": "33",
+    "id": "3017382",
+    "point": [
+      2.213749,
+      46.227638
+    ]
+  },
+  "GA": {
+    "iso3": "GAB",
+    "numeric": "266",
+    "name": "Gabon",
+    "capital": "Libreville",
+    "area": 267667.0,
+    "population": 2593130,
+    "continent": "AF",
+    "domain": ".ga",
+    "currency": "XAF",
+    "phone": "241",
+    "id": "2400553",
+    "point": [
+      11.609444,
+      -0.803689
+    ]
+  },
+  "GB": {
+    "iso3": "GBR",
+    "numeric": "826",
+    "name": "United Kingdom",
+    "capital": "London",
+    "area": 244820.0,
+    "population": 69487000,
+    "continent": "EU",
+    "domain": ".uk",
+    "currency": "GBP",
+    "phone": "44",
+    "id": "2635167",
+    "point": [
+      -3.435973,
+      55.378051
+    ]
+  },
+  "GD": {
+    "iso3": "GRD",
+    "numeric": "308",
+    "name": "Grenada",
+    "capital": "St. George's",
+    "area": 344.0,
+    "population": 117303,
+    "continent": "NA",
+    "domain": ".gd",
+    "currency": "XCD",
+    "phone": "+1-473",
+    "id": "3580239",
+    "point": [
+      -61.604171,
+      12.262776
+    ]
+  },
+  "GE": {
+    "iso3": "GEO",
+    "numeric": "268",
+    "name": "Georgia",
+    "capital": "Tbilisi",
+    "area": 69700.0,
+    "population": 3935766,
+    "continent": "AS",
+    "domain": ".ge",
+    "currency": "GEL",
+    "phone": "995",
+    "id": "614540",
+    "point": [
+      43.356892,
+      42.315407
+    ]
+  },
+  "GF": {
+    "iso3": "GUF",
+    "numeric": "254",
+    "name": "French Guiana",
+    "capital": "Cayenne",
+    "area": 91000.0,
+    "population": 195506,
+    "continent": "SA",
+    "domain": ".gf",
+    "currency": "EUR",
+    "phone": "594",
+    "id": "3381670",
+    "point": [
+      -53.125782,
+      3.933889
+    ]
+  },
+  "GG": {
+    "iso3": "GGY",
+    "numeric": "831",
+    "name": "Guernsey",
+    "capital": "St Peter Port",
+    "area": 78.0,
+    "population": 65228,
+    "continent": "EU",
+    "domain": ".gg",
+    "currency": "GBP",
+    "phone": "+44-1481",
+    "id": "3042362",
+    "point": [
+      -2.585278,
+      49.465691
+    ]
+  },
+  "GH": {
+    "iso3": "GHA",
+    "numeric": "288",
+    "name": "Ghana",
+    "capital": "Accra",
+    "area": 239460.0,
+    "population": 35064272,
+    "continent": "AF",
+    "domain": ".gh",
+    "currency": "GHS",
+    "phone": "233",
+    "id": "2300660",
+    "point": [
+      -1.023194,
+      7.946527
+    ]
+  },
+  "GI": {
+    "iso3": "GIB",
+    "numeric": "292",
+    "name": "Gibraltar",
+    "capital": "Gibraltar",
+    "area": 6.5,
+    "population": 40126,
+    "continent": "EU",
+    "domain": ".gi",
+    "currency": "GIP",
+    "phone": "350",
+    "id": "2411586",
+    "point": [
+      -5.345374,
+      36.137741
+    ]
+  },
+  "GL": {
+    "iso3": "GRL",
+    "numeric": "304",
+    "name": "Greenland",
+    "capital": "Nuuk",
+    "area": 2166086.0,
+    "population": 56831,
+    "continent": "NA",
+    "domain": ".gl",
+    "currency": "DKK",
+    "phone": "299",
+    "id": "3425505",
+    "point": [
+      -42.604303,
+      71.706936
+    ]
+  },
+  "GM": {
+    "iso3": "GMB",
+    "numeric": "270",
+    "name": "Gambia",
+    "capital": "Banjul",
+    "area": 11300.0,
+    "population": 2822093,
+    "continent": "AF",
+    "domain": ".gm",
+    "currency": "GMD",
+    "phone": "220",
+    "id": "2413451",
+    "point": [
+      -15.310139,
+      13.443182
+    ]
+  },
+  "GN": {
+    "iso3": "GIN",
+    "numeric": "324",
+    "name": "Guinea",
+    "capital": "Conakry",
+    "area": 245857.0,
+    "population": 15099727,
+    "continent": "AF",
+    "domain": ".gn",
+    "currency": "GNF",
+    "phone": "224",
+    "id": "2420477",
+    "point": [
+      -9.696645,
+      9.945587
+    ]
+  },
+  "GP": {
+    "iso3": "GLP",
+    "numeric": "312",
+    "name": "Guadeloupe",
+    "capital": "Basse-Terre",
+    "area": 1780.0,
+    "population": 443000,
+    "continent": "NA",
+    "domain": ".gp",
+    "currency": "EUR",
+    "phone": "590",
+    "id": "3579143",
+    "point": [
+      -62.067641,
+      16.995971
+    ]
+  },
+  "GQ": {
+    "iso3": "GNQ",
+    "numeric": "226",
+    "name": "Equatorial Guinea",
+    "capital": "Ciudad de la Paz",
+    "area": 28051.0,
+    "population": 1938431,
+    "continent": "AF",
+    "domain": ".gq",
+    "currency": "XAF",
+    "phone": "240",
+    "id": "2309096",
+    "point": [
+      10.267895,
+      1.650801
+    ]
+  },
+  "GR": {
+    "iso3": "GRC",
+    "numeric": "300",
+    "name": "Greece",
+    "capital": "Athens",
+    "area": 131940.0,
+    "population": 10413962,
+    "continent": "EU",
+    "domain": ".gr",
+    "currency": "EUR",
+    "phone": "30",
+    "id": "390903",
+    "point": [
+      21.824312,
+      39.074208
+    ]
+  },
+  "GS": {
+    "iso3": "SGS",
+    "numeric": "239",
+    "name": "South Georgia and the South Sandwich Islands",
+    "capital": "Grytviken",
+    "area": 3903.0,
+    "population": 30,
+    "continent": "AN",
+    "domain": ".gs",
+    "currency": "GBP",
+    "phone": "",
+    "id": "3474415",
+    "point": [
+      -36.587909,
+      -54.429579
+    ]
+  },
+  "GT": {
+    "iso3": "GTM",
+    "numeric": "320",
+    "name": "Guatemala",
+    "capital": "Guatemala City",
+    "area": 108890.0,
+    "population": 18687881,
+    "continent": "NA",
+    "domain": ".gt",
+    "currency": "GTQ",
+    "phone": "502",
+    "id": "3595528",
+    "point": [
+      -90.230759,
+      15.783471
+    ]
+  },
+  "GU": {
+    "iso3": "GUM",
+    "numeric": "316",
+    "name": "Guam",
+    "capital": "Hagatna",
+    "area": 549.0,
+    "population": 168999,
+    "continent": "OC",
+    "domain": ".gu",
+    "currency": "USD",
+    "phone": "+1-671",
+    "id": "4043988",
+    "point": [
+      144.793731,
+      13.444304
+    ]
+  },
+  "GW": {
+    "iso3": "GNB",
+    "numeric": "624",
+    "name": "Guinea-Bissau",
+    "capital": "Bissau",
+    "area": 36120.0,
+    "population": 2249515,
+    "continent": "AF",
+    "domain": ".gw",
+    "currency": "XOF",
+    "phone": "245",
+    "id": "2372248",
+    "point": [
+      -15.180413,
+      11.803749
+    ]
+  },
+  "GY": {
+    "iso3": "GUY",
+    "numeric": "328",
+    "name": "Guyana",
+    "capital": "Georgetown",
+    "area": 214970.0,
+    "population": 835986,
+    "continent": "SA",
+    "domain": ".gy",
+    "currency": "GYD",
+    "phone": "592",
+    "id": "3378535",
+    "point": [
+      -58.93018,
+      4.860416
+    ]
+  },
+  "HK": {
+    "iso3": "HKG",
+    "numeric": "344",
+    "name": "Hong Kong",
+    "capital": "Hong Kong",
+    "area": 1092.0,
+    "population": 7498900,
+    "continent": "AS",
+    "domain": ".hk",
+    "currency": "HKD",
+    "phone": "852",
+    "id": "1819730",
+    "point": [
+      114.109497,
+      22.396428
+    ]
+  },
+  "HM": {
+    "iso3": "HMD",
+    "numeric": "334",
+    "name": "Heard Island and McDonald Islands",
+    "capital": "",
+    "area": 412.0,
+    "population": 0,
+    "continent": "AN",
+    "domain": ".hm",
+    "currency": "AUD",
+    "phone": " ",
+    "id": "1547314",
+    "point": [
+      73.504158,
+      -53.08181
+    ]
+  },
+  "HN": {
+    "iso3": "HND",
+    "numeric": "340",
+    "name": "Honduras",
+    "capital": "Tegucigalpa",
+    "area": 112090.0,
+    "population": 11005850,
+    "continent": "NA",
+    "domain": ".hn",
+    "currency": "HNL",
+    "phone": "504",
+    "id": "3608932",
+    "point": [
+      -86.241905,
+      15.199999
+    ]
+  },
+  "HR": {
+    "iso3": "HRV",
+    "numeric": "191",
+    "name": "Croatia",
+    "capital": "Zagreb",
+    "area": 56542.0,
+    "population": 3876200,
+    "continent": "EU",
+    "domain": ".hr",
+    "currency": "EUR",
+    "phone": "385",
+    "id": "3202326",
+    "point": [
+      15.2,
+      45.1
+    ]
+  },
+  "HT": {
+    "iso3": "HTI",
+    "numeric": "332",
+    "name": "Haiti",
+    "capital": "Port-au-Prince",
+    "area": 27750.0,
+    "population": 11906095,
+    "continent": "NA",
+    "domain": ".ht",
+    "currency": "HTG",
+    "phone": "509",
+    "id": "3723988",
+    "point": [
+      -72.285215,
+      18.971187
+    ]
+  },
+  "HU": {
+    "iso3": "HUN",
+    "numeric": "348",
+    "name": "Hungary",
+    "capital": "Budapest",
+    "area": 93030.0,
+    "population": 9514251,
+    "continent": "EU",
+    "domain": ".hu",
+    "currency": "HUF",
+    "phone": "36",
+    "id": "719819",
+    "point": [
+      19.503304,
+      47.162494
+    ]
+  },
+  "ID": {
+    "iso3": "IDN",
+    "numeric": "360",
+    "name": "Indonesia",
+    "capital": "Jakarta",
+    "area": 1919440.0,
+    "population": 285721236,
+    "continent": "AS",
+    "domain": ".id",
+    "currency": "IDR",
+    "phone": "62",
+    "id": "1643084",
+    "point": [
+      113.921327,
+      -0.789275
+    ]
+  },
+  "IE": {
+    "iso3": "IRL",
+    "numeric": "372",
+    "name": "Ireland",
+    "capital": "Dublin",
+    "area": 70280.0,
+    "population": 5484367,
+    "continent": "EU",
+    "domain": ".ie",
+    "currency": "EUR",
+    "phone": "353",
+    "id": "2963597",
+    "point": [
+      -8.24389,
+      53.41291
+    ]
+  },
+  "IL": {
+    "iso3": "ISR",
+    "numeric": "376",
+    "name": "Israel",
+    "capital": "Jerusalem",
+    "area": 20770.0,
+    "population": 10122800,
+    "continent": "AS",
+    "domain": ".il",
+    "currency": "ILS",
+    "phone": "972",
+    "id": "294640",
+    "point": [
+      34.851612,
+      31.046051
+    ]
+  },
+  "IM": {
+    "iso3": "IMN",
+    "numeric": "833",
+    "name": "Isle of Man",
+    "capital": "Douglas",
+    "area": 572.0,
+    "population": 84118,
+    "continent": "EU",
+    "domain": ".im",
+    "currency": "GBP",
+    "phone": "+44-1624",
+    "id": "3042225",
+    "point": [
+      -4.548056,
+      54.236107
+    ]
+  },
+  "IN": {
+    "iso3": "IND",
+    "numeric": "356",
+    "name": "India",
+    "capital": "New Delhi",
+    "area": 3287590.0,
+    "population": 1463865525,
+    "continent": "AS",
+    "domain": ".in",
+    "currency": "INR",
+    "phone": "91",
+    "id": "1269750",
+    "point": [
+      78.96288,
+      20.593684
+    ]
+  },
+  "IO": {
+    "iso3": "IOT",
+    "numeric": "086",
+    "name": "British Indian Ocean Territory",
+    "capital": "Diego Garcia",
+    "area": 60.0,
+    "population": 4000,
+    "continent": "AS",
+    "domain": ".io",
+    "currency": "USD",
+    "phone": "246",
+    "id": "1282588",
+    "point": [
+      71.876519,
+      -6.343194
+    ]
+  },
+  "IQ": {
+    "iso3": "IRQ",
+    "numeric": "368",
+    "name": "Iraq",
+    "capital": "Baghdad",
+    "area": 437072.0,
+    "population": 47020774,
+    "continent": "AS",
+    "domain": ".iq",
+    "currency": "IQD",
+    "phone": "964",
+    "id": "99237",
+    "point": [
+      43.679291,
+      33.223191
+    ]
+  },
+  "IR": {
+    "iso3": "IRN",
+    "numeric": "364",
+    "name": "Iran",
+    "capital": "Tehran",
+    "area": 1648000.0,
+    "population": 92417681,
+    "continent": "AS",
+    "domain": ".ir",
+    "currency": "IRR",
+    "phone": "98",
+    "id": "130758",
+    "point": [
+      53.688046,
+      32.427908
+    ]
+  },
+  "IS": {
+    "iso3": "ISL",
+    "numeric": "352",
+    "name": "Iceland",
+    "capital": "Reykjavik",
+    "area": 103000.0,
+    "population": 392404,
+    "continent": "EU",
+    "domain": ".is",
+    "currency": "ISK",
+    "phone": "354",
+    "id": "2629691",
+    "point": [
+      -19.020835,
+      64.963051
+    ]
+  },
+  "IT": {
+    "iso3": "ITA",
+    "numeric": "380",
+    "name": "Italy",
+    "capital": "Rome",
+    "area": 301230.0,
+    "population": 58915656,
+    "continent": "EU",
+    "domain": ".it",
+    "currency": "EUR",
+    "phone": "39",
+    "id": "3175395",
+    "point": [
+      12.56738,
+      41.87194
+    ]
+  },
+  "JE": {
+    "iso3": "JEY",
+    "numeric": "832",
+    "name": "Jersey",
+    "capital": "Saint Helier",
+    "area": 116.0,
+    "population": 90812,
+    "continent": "EU",
+    "domain": ".je",
+    "currency": "GBP",
+    "phone": "+44-1534",
+    "id": "3042142",
+    "point": [
+      -2.13125,
+      49.214439
+    ]
+  },
+  "JM": {
+    "iso3": "JAM",
+    "numeric": "388",
+    "name": "Jamaica",
+    "capital": "Kingston",
+    "area": 10991.0,
+    "population": 2837077,
+    "continent": "NA",
+    "domain": ".jm",
+    "currency": "JMD",
+    "phone": "+1-876",
+    "id": "3489940",
+    "point": [
+      -77.297508,
+      18.109581
+    ]
+  },
+  "JO": {
+    "iso3": "JOR",
+    "numeric": "400",
+    "name": "Jordan",
+    "capital": "Amman",
+    "area": 92300.0,
+    "population": 11520684,
+    "continent": "AS",
+    "domain": ".jo",
+    "currency": "JOD",
+    "phone": "962",
+    "id": "248816",
+    "point": [
+      36.238414,
+      30.585164
+    ]
+  },
+  "JP": {
+    "iso3": "JPN",
+    "numeric": "392",
+    "name": "Japan",
+    "capital": "Tokyo",
+    "area": 377835.0,
+    "population": 123366734,
+    "continent": "AS",
+    "domain": ".jp",
+    "currency": "JPY",
+    "phone": "81",
+    "id": "1861060",
+    "point": [
+      138.252924,
+      36.204824
+    ]
+  },
+  "KE": {
+    "iso3": "KEN",
+    "numeric": "404",
+    "name": "Kenya",
+    "capital": "Nairobi",
+    "area": 582650.0,
+    "population": 57532493,
+    "continent": "AF",
+    "domain": ".ke",
+    "currency": "KES",
+    "phone": "254",
+    "id": "192950",
+    "point": [
+      37.906193,
+      -0.023559
+    ]
+  },
+  "KG": {
+    "iso3": "KGZ",
+    "numeric": "417",
+    "name": "Kyrgyzstan",
+    "capital": "Bishkek",
+    "area": 198500.0,
+    "population": 7343064,
+    "continent": "AS",
+    "domain": ".kg",
+    "currency": "KGS",
+    "phone": "996",
+    "id": "1527747",
+    "point": [
+      74.766098,
+      41.20438
+    ]
+  },
+  "KH": {
+    "iso3": "KHM",
+    "numeric": "116",
+    "name": "Cambodia",
+    "capital": "Phnom Penh",
+    "area": 181040.0,
+    "population": 17847982,
+    "continent": "AS",
+    "domain": ".kh",
+    "currency": "KHR",
+    "phone": "855",
+    "id": "1831722",
+    "point": [
+      104.990963,
+      12.565679
+    ]
+  },
+  "KI": {
+    "iso3": "KIR",
+    "numeric": "296",
+    "name": "Kiribati",
+    "capital": "Tarawa",
+    "area": 811.0,
+    "population": 136488,
+    "continent": "OC",
+    "domain": ".ki",
+    "currency": "AUD",
+    "phone": "686",
+    "id": "4030945",
+    "point": [
+      -168.734039,
+      -3.370417
+    ]
+  },
+  "KM": {
+    "iso3": "COM",
+    "numeric": "174",
+    "name": "Comoros",
+    "capital": "Moroni",
+    "area": 2170.0,
+    "population": 882847,
+    "continent": "AF",
+    "domain": ".km",
+    "currency": "KMF",
+    "phone": "269",
+    "id": "921929",
+    "point": [
+      43.872219,
+      -11.875001
+    ]
+  },
+  "KN": {
+    "iso3": "KNA",
+    "numeric": "659",
+    "name": "Saint Kitts and Nevis",
+    "capital": "Basseterre",
+    "area": 261.0,
+    "population": 46922,
+    "continent": "NA",
+    "domain": ".kn",
+    "currency": "XCD",
+    "phone": "+1-869",
+    "id": "3575174",
+    "point": [
+      -62.782998,
+      17.357822
+    ]
+  },
+  "KP": {
+    "iso3": "PRK",
+    "numeric": "408",
+    "name": "North Korea",
+    "capital": "Pyongyang",
+    "area": 120540.0,
+    "population": 26571036,
+    "continent": "AS",
+    "domain": ".kp",
+    "currency": "KPW",
+    "phone": "850",
+    "id": "1873107",
+    "point": [
+      127.510093,
+      40.339852
+    ]
+  },
+  "KR": {
+    "iso3": "KOR",
+    "numeric": "410",
+    "name": "South Korea",
+    "capital": "Seoul",
+    "area": 98480.0,
+    "population": 51684564,
+    "continent": "AS",
+    "domain": ".kr",
+    "currency": "KRW",
+    "phone": "82",
+    "id": "1835841",
+    "point": [
+      127.766922,
+      35.907757
+    ]
+  },
+  "XK": {
+    "iso3": "XKX",
+    "numeric": "0",
+    "name": "Kosovo",
+    "capital": "Pristina",
+    "area": 10908.0,
+    "population": 1576876,
+    "continent": "EU",
+    "domain": "",
+    "currency": "EUR",
+    "phone": "",
+    "id": "831053",
+    "point": [
+      20.902977,
+      42.602636
+    ]
+  },
+  "KW": {
+    "iso3": "KWT",
+    "numeric": "414",
+    "name": "Kuwait",
+    "capital": "Kuwait City",
+    "area": 17820.0,
+    "population": 4865298,
+    "continent": "AS",
+    "domain": ".kw",
+    "currency": "KWD",
+    "phone": "965",
+    "id": "285570",
+    "point": [
+      47.481766,
+      29.31166
+    ]
+  },
+  "KY": {
+    "iso3": "CYM",
+    "numeric": "136",
+    "name": "Cayman Islands",
+    "capital": "George Town",
+    "area": 262.0,
+    "population": 75844,
+    "continent": "NA",
+    "domain": ".ky",
+    "currency": "KYD",
+    "phone": "+1-345",
+    "id": "3580718",
+    "point": [
+      -80.566956,
+      19.513469
+    ]
+  },
+  "KZ": {
+    "iso3": "KAZ",
+    "numeric": "398",
+    "name": "Kazakhstan",
+    "capital": "Nur-Sultan",
+    "area": 2717300.0,
+    "population": 20843754,
+    "continent": "AS",
+    "domain": ".kz",
+    "currency": "KZT",
+    "phone": "7",
+    "id": "1522867",
+    "point": [
+      66.923684,
+      48.019573
+    ]
+  },
+  "LA": {
+    "iso3": "LAO",
+    "numeric": "418",
+    "name": "Laos",
+    "capital": "Vientiane",
+    "area": 236800.0,
+    "population": 7873046,
+    "continent": "AS",
+    "domain": ".la",
+    "currency": "LAK",
+    "phone": "856",
+    "id": "1655842",
+    "point": [
+      102.495496,
+      19.85627
+    ]
+  },
+  "LB": {
+    "iso3": "LBN",
+    "numeric": "422",
+    "name": "Lebanon",
+    "capital": "Beirut",
+    "area": 10400.0,
+    "population": 5849421,
+    "continent": "AS",
+    "domain": ".lb",
+    "currency": "LBP",
+    "phone": "961",
+    "id": "272103",
+    "point": [
+      35.862285,
+      33.854721
+    ]
+  },
+  "LC": {
+    "iso3": "LCA",
+    "numeric": "662",
+    "name": "Saint Lucia",
+    "capital": "Castries",
+    "area": 616.0,
+    "population": 180149,
+    "continent": "NA",
+    "domain": ".lc",
+    "currency": "XCD",
+    "phone": "+1-758",
+    "id": "3576468",
+    "point": [
+      -60.978893,
+      13.909444
+    ]
+  },
+  "LI": {
+    "iso3": "LIE",
+    "numeric": "438",
+    "name": "Liechtenstein",
+    "capital": "Vaduz",
+    "area": 160.0,
+    "population": 41024,
+    "continent": "EU",
+    "domain": ".li",
+    "currency": "CHF",
+    "phone": "423",
+    "id": "3042058",
+    "point": [
+      9.555373,
+      47.166
+    ]
+  },
+  "LK": {
+    "iso3": "LKA",
+    "numeric": "144",
+    "name": "Sri Lanka",
+    "capital": "Colombo",
+    "area": 65610.0,
+    "population": 21756000,
+    "continent": "AS",
+    "domain": ".lk",
+    "currency": "LKR",
+    "phone": "94",
+    "id": "1227603",
+    "point": [
+      80.771797,
+      7.873054
+    ]
+  },
+  "LR": {
+    "iso3": "LBR",
+    "numeric": "430",
+    "name": "Liberia",
+    "capital": "Monrovia",
+    "area": 111370.0,
+    "population": 5731206,
+    "continent": "AF",
+    "domain": ".lr",
+    "currency": "LRD",
+    "phone": "231",
+    "id": "2275384",
+    "point": [
+      -9.429499,
+      6.428055
+    ]
+  },
+  "LS": {
+    "iso3": "LSO",
+    "numeric": "426",
+    "name": "Lesotho",
+    "capital": "Maseru",
+    "area": 30355.0,
+    "population": 2363325,
+    "continent": "AF",
+    "domain": ".ls",
+    "currency": "LSL",
+    "phone": "266",
+    "id": "932692",
+    "point": [
+      28.233608,
+      -29.609988
+    ]
+  },
+  "LT": {
+    "iso3": "LTU",
+    "numeric": "440",
+    "name": "Lithuania",
+    "capital": "Vilnius",
+    "area": 65200.0,
+    "population": 2888774,
+    "continent": "EU",
+    "domain": ".lt",
+    "currency": "EUR",
+    "phone": "370",
+    "id": "597427",
+    "point": [
+      23.881275,
+      55.169438
+    ]
+  },
+  "LU": {
+    "iso3": "LUX",
+    "numeric": "442",
+    "name": "Luxembourg",
+    "capital": "Luxembourg",
+    "area": 2586.0,
+    "population": 686970,
+    "continent": "EU",
+    "domain": ".lu",
+    "currency": "EUR",
+    "phone": "352",
+    "id": "2960313",
+    "point": [
+      6.129583,
+      49.815273
+    ]
+  },
+  "LV": {
+    "iso3": "LVA",
+    "numeric": "428",
+    "name": "Latvia",
+    "capital": "Riga",
+    "area": 64589.0,
+    "population": 1847785,
+    "continent": "EU",
+    "domain": ".lv",
+    "currency": "EUR",
+    "phone": "371",
+    "id": "458258",
+    "point": [
+      24.603189,
+      56.879635
+    ]
+  },
+  "LY": {
+    "iso3": "LBY",
+    "numeric": "434",
+    "name": "Libya",
+    "capital": "Tripoli",
+    "area": 1759540.0,
+    "population": 7458555,
+    "continent": "AF",
+    "domain": ".ly",
+    "currency": "LYD",
+    "phone": "218",
+    "id": "2215636",
+    "point": [
+      17.228331,
+      26.3351
+    ]
+  },
+  "MA": {
+    "iso3": "MAR",
+    "numeric": "504",
+    "name": "Morocco",
+    "capital": "Rabat",
+    "area": 446550.0,
+    "population": 38430770,
+    "continent": "AF",
+    "domain": ".ma",
+    "currency": "MAD",
+    "phone": "212",
+    "id": "2542007",
+    "point": [
+      -7.09262,
+      31.791702
+    ]
+  },
+  "MC": {
+    "iso3": "MCO",
+    "numeric": "492",
+    "name": "Monaco",
+    "capital": "Monaco",
+    "area": 1.95,
+    "population": 38341,
+    "continent": "EU",
+    "domain": ".mc",
+    "currency": "EUR",
+    "phone": "377",
+    "id": "2993457",
+    "point": [
+      7.412841,
+      43.750298
+    ]
+  },
+  "MD": {
+    "iso3": "MDA",
+    "numeric": "498",
+    "name": "Moldova",
+    "capital": "Chisinau",
+    "area": 33843.0,
+    "population": 2360527,
+    "continent": "EU",
+    "domain": ".md",
+    "currency": "MDL",
+    "phone": "373",
+    "id": "617790",
+    "point": [
+      28.369885,
+      47.411631
+    ]
+  },
+  "ME": {
+    "iso3": "MNE",
+    "numeric": "499",
+    "name": "Montenegro",
+    "capital": "Podgorica",
+    "area": 14026.0,
+    "population": 623129,
+    "continent": "EU",
+    "domain": ".me",
+    "currency": "EUR",
+    "phone": "382",
+    "id": "3194884",
+    "point": [
+      19.37439,
+      42.708678
+    ]
+  },
+  "MF": {
+    "iso3": "MAF",
+    "numeric": "663",
+    "name": "Saint Martin",
+    "capital": "Marigot",
+    "area": 53.0,
+    "population": 24941,
+    "continent": "NA",
+    "domain": ".gp",
+    "currency": "EUR",
+    "phone": "590",
+    "id": "3578421",
+    "point": [
+      -63.08,
+      18.07
+    ]
+  },
+  "MG": {
+    "iso3": "MDG",
+    "numeric": "450",
+    "name": "Madagascar",
+    "capital": "Antananarivo",
+    "area": 587040.0,
+    "population": 32740678,
+    "continent": "AF",
+    "domain": ".mg",
+    "currency": "MGA",
+    "phone": "261",
+    "id": "1062947",
+    "point": [
+      46.869107,
+      -18.766947
+    ]
+  },
+  "MH": {
+    "iso3": "MHL",
+    "numeric": "584",
+    "name": "Marshall Islands",
+    "capital": "Majuro",
+    "area": 181.3,
+    "population": 36282,
+    "continent": "OC",
+    "domain": ".mh",
+    "currency": "USD",
+    "phone": "692",
+    "id": "2080185",
+    "point": [
+      171.184478,
+      7.131474
+    ]
+  },
+  "MK": {
+    "iso3": "MKD",
+    "numeric": "807",
+    "name": "North Macedonia",
+    "capital": "Skopje",
+    "area": 25333.0,
+    "population": 1820909,
+    "continent": "EU",
+    "domain": ".mk",
+    "currency": "MKD",
+    "phone": "389",
+    "id": "718075",
+    "point": [
+      21.745275,
+      41.608635
+    ]
+  },
+  "ML": {
+    "iso3": "MLI",
+    "numeric": "466",
+    "name": "Mali",
+    "capital": "Bamako",
+    "area": 1240000.0,
+    "population": 25198821,
+    "continent": "AF",
+    "domain": ".ml",
+    "currency": "XOF",
+    "phone": "223",
+    "id": "2453866",
+    "point": [
+      -3.996166,
+      17.570692
+    ]
+  },
+  "MM": {
+    "iso3": "MMR",
+    "numeric": "104",
+    "name": "Myanmar",
+    "capital": "Nay Pyi Taw",
+    "area": 678500.0,
+    "population": 54850648,
+    "continent": "AS",
+    "domain": ".mm",
+    "currency": "MMK",
+    "phone": "95",
+    "id": "1327865",
+    "point": [
+      95.956223,
+      21.913965
+    ]
+  },
+  "MN": {
+    "iso3": "MNG",
+    "numeric": "496",
+    "name": "Mongolia",
+    "capital": "Ulaanbaatar",
+    "area": 1565000.0,
+    "population": 3568978,
+    "continent": "AS",
+    "domain": ".mn",
+    "currency": "MNT",
+    "phone": "976",
+    "id": "2029969",
+    "point": [
+      103.846656,
+      46.862496
+    ]
+  },
+  "MO": {
+    "iso3": "MAC",
+    "numeric": "446",
+    "name": "Macao",
+    "capital": "Macao",
+    "area": 33.0,
+    "population": 685900,
+    "continent": "AS",
+    "domain": ".mo",
+    "currency": "MOP",
+    "phone": "853",
+    "id": "1821275",
+    "point": [
+      113.543873,
+      22.198745
+    ]
+  },
+  "MP": {
+    "iso3": "MNP",
+    "numeric": "580",
+    "name": "Northern Mariana Islands",
+    "capital": "Saipan",
+    "area": 477.0,
+    "population": 43541,
+    "continent": "OC",
+    "domain": ".mp",
+    "currency": "USD",
+    "phone": "+1-670",
+    "id": "4041468",
+    "point": [
+      145.38469,
+      17.33083
+    ]
+  },
+  "MQ": {
+    "iso3": "MTQ",
+    "numeric": "474",
+    "name": "Martinique",
+    "capital": "Fort-de-France",
+    "area": 1100.0,
+    "population": 432900,
+    "continent": "NA",
+    "domain": ".mq",
+    "currency": "EUR",
+    "phone": "596",
+    "id": "3570311",
+    "point": [
+      -61.024174,
+      14.641528
+    ]
+  },
+  "MR": {
+    "iso3": "MRT",
+    "numeric": "478",
+    "name": "Mauritania",
+    "capital": "Nouakchott",
+    "area": 1030700.0,
+    "population": 5315065,
+    "continent": "AF",
+    "domain": ".mr",
+    "currency": "MRU",
+    "phone": "222",
+    "id": "2378080",
+    "point": [
+      -10.940835,
+      21.00789
+    ]
+  },
+  "MS": {
+    "iso3": "MSR",
+    "numeric": "500",
+    "name": "Montserrat",
+    "capital": "Plymouth",
+    "area": 102.0,
+    "population": 9341,
+    "continent": "NA",
+    "domain": ".ms",
+    "currency": "XCD",
+    "phone": "+1-664",
+    "id": "3578097",
+    "point": [
+      -62.187366,
+      16.742498
+    ]
+  },
+  "MT": {
+    "iso3": "MLT",
+    "numeric": "470",
+    "name": "Malta",
+    "capital": "Valletta",
+    "area": 316.0,
+    "population": 579704,
+    "continent": "EU",
+    "domain": ".mt",
+    "currency": "EUR",
+    "phone": "356",
+    "id": "2562770",
+    "point": [
+      14.375416,
+      35.937496
+    ]
+  },
+  "MU": {
+    "iso3": "MUS",
+    "numeric": "480",
+    "name": "Mauritius",
+    "capital": "Port Louis",
+    "area": 2040.0,
+    "population": 1243741,
+    "continent": "AF",
+    "domain": ".mu",
+    "currency": "MUR",
+    "phone": "230",
+    "id": "934292",
+    "point": [
+      57.552152,
+      -20.348404
+    ]
+  },
+  "MV": {
+    "iso3": "MDV",
+    "numeric": "462",
+    "name": "Maldives",
+    "capital": "Male",
+    "area": 300.0,
+    "population": 529676,
+    "continent": "AS",
+    "domain": ".mv",
+    "currency": "MVR",
+    "phone": "960",
+    "id": "1282028",
+    "point": [
+      73.22068,
+      3.202778
+    ]
+  },
+  "MW": {
+    "iso3": "MWI",
+    "numeric": "454",
+    "name": "Malawi",
+    "capital": "Lilongwe",
+    "area": 118480.0,
+    "population": 22216120,
+    "continent": "AF",
+    "domain": ".mw",
+    "currency": "MWK",
+    "phone": "265",
+    "id": "927384",
+    "point": [
+      34.301525,
+      -13.254308
+    ]
+  },
+  "MX": {
+    "iso3": "MEX",
+    "numeric": "484",
+    "name": "Mexico",
+    "capital": "Mexico City",
+    "area": 1972550.0,
+    "population": 131946900,
+    "continent": "NA",
+    "domain": ".mx",
+    "currency": "MXN",
+    "phone": "52",
+    "id": "3996063",
+    "point": [
+      -102.552784,
+      23.634501
+    ]
+  },
+  "MY": {
+    "iso3": "MYS",
+    "numeric": "458",
+    "name": "Malaysia",
+    "capital": "Kuala Lumpur",
+    "area": 329750.0,
+    "population": 35977838,
+    "continent": "AS",
+    "domain": ".my",
+    "currency": "MYR",
+    "phone": "60",
+    "id": "1733045",
+    "point": [
+      101.975766,
+      4.210484
+    ]
+  },
+  "MZ": {
+    "iso3": "MOZ",
+    "numeric": "508",
+    "name": "Mozambique",
+    "capital": "Maputo",
+    "area": 801590.0,
+    "population": 35631653,
+    "continent": "AF",
+    "domain": ".mz",
+    "currency": "MZN",
+    "phone": "258",
+    "id": "1036973",
+    "point": [
+      35.529562,
+      -18.665695
+    ]
+  },
+  "NA": {
+    "iso3": "NAM",
+    "numeric": "516",
+    "name": "Namibia",
+    "capital": "Windhoek",
+    "area": 825418.0,
+    "population": 3092816,
+    "continent": "AF",
+    "domain": ".na",
+    "currency": "NAD",
+    "phone": "264",
+    "id": "3355338",
+    "point": [
+      18.49041,
+      -22.95764
+    ]
+  },
+  "NC": {
+    "iso3": "NCL",
+    "numeric": "540",
+    "name": "New Caledonia",
+    "capital": "Noumea",
+    "area": 19060.0,
+    "population": 295333,
+    "continent": "OC",
+    "domain": ".nc",
+    "currency": "XPF",
+    "phone": "687",
+    "id": "2139685",
+    "point": [
+      165.618042,
+      -20.904305
+    ]
+  },
+  "NE": {
+    "iso3": "NER",
+    "numeric": "562",
+    "name": "Niger",
+    "capital": "Niamey",
+    "area": 1267000.0,
+    "population": 27917831,
+    "continent": "AF",
+    "domain": ".ne",
+    "currency": "XOF",
+    "phone": "227",
+    "id": "2440476",
+    "point": [
+      8.081666,
+      17.607789
+    ]
+  },
+  "NF": {
+    "iso3": "NFK",
+    "numeric": "574",
+    "name": "Norfolk Island",
+    "capital": "Kingston",
+    "area": 34.6,
+    "population": 1828,
+    "continent": "OC",
+    "domain": ".nf",
+    "currency": "AUD",
+    "phone": "672",
+    "id": "2155115",
+    "point": [
+      167.954712,
+      -29.040835
+    ]
+  },
+  "NG": {
+    "iso3": "NGA",
+    "numeric": "566",
+    "name": "Nigeria",
+    "capital": "Abuja",
+    "area": 923768.0,
+    "population": 237527782,
+    "continent": "AF",
+    "domain": ".ng",
+    "currency": "NGN",
+    "phone": "234",
+    "id": "2328926",
+    "point": [
+      8.675277,
+      9.081999
+    ]
+  },
+  "NI": {
+    "iso3": "NIC",
+    "numeric": "558",
+    "name": "Nicaragua",
+    "capital": "Managua",
+    "area": 129494.0,
+    "population": 7007502,
+    "continent": "NA",
+    "domain": ".ni",
+    "currency": "NIO",
+    "phone": "505",
+    "id": "3617476",
+    "point": [
+      -85.207229,
+      12.865416
+    ]
+  },
+  "NL": {
+    "iso3": "NLD",
+    "numeric": "528",
+    "name": "The Netherlands",
+    "capital": "Amsterdam",
+    "area": 41526.0,
+    "population": 18087633,
+    "continent": "EU",
+    "domain": ".nl",
+    "currency": "EUR",
+    "phone": "31",
+    "id": "2750405",
+    "point": [
+      5.291266,
+      52.132633
+    ]
+  },
+  "NO": {
+    "iso3": "NOR",
+    "numeric": "578",
+    "name": "Norway",
+    "capital": "Oslo",
+    "area": 324220.0,
+    "population": 5610870,
+    "continent": "EU",
+    "domain": ".no",
+    "currency": "NOK",
+    "phone": "47",
+    "id": "3144096",
+    "point": [
+      8.468946,
+      60.472024
+    ]
+  },
+  "NP": {
+    "iso3": "NPL",
+    "numeric": "524",
+    "name": "Nepal",
+    "capital": "Kathmandu",
+    "area": 140800.0,
+    "population": 29618118,
+    "continent": "AS",
+    "domain": ".np",
+    "currency": "NPR",
+    "phone": "977",
+    "id": "1282988",
+    "point": [
+      84.124008,
+      28.394857
+    ]
+  },
+  "NR": {
+    "iso3": "NRU",
+    "numeric": "520",
+    "name": "Nauru",
+    "capital": "Yaren",
+    "area": 21.0,
+    "population": 12025,
+    "continent": "OC",
+    "domain": ".nr",
+    "currency": "AUD",
+    "phone": "674",
+    "id": "2110425",
+    "point": [
+      166.931503,
+      -0.522778
+    ]
+  },
+  "NU": {
+    "iso3": "NIU",
+    "numeric": "570",
+    "name": "Niue",
+    "capital": "Alofi",
+    "area": 260.0,
+    "population": 2166,
+    "continent": "OC",
+    "domain": ".nu",
+    "currency": "NZD",
+    "phone": "683",
+    "id": "4036232",
+    "point": [
+      -169.867233,
+      -19.054445
+    ]
+  },
+  "NZ": {
+    "iso3": "NZL",
+    "numeric": "554",
+    "name": "New Zealand",
+    "capital": "Wellington",
+    "area": 268680.0,
+    "population": 5324700,
+    "continent": "OC",
+    "domain": ".nz",
+    "currency": "NZD",
+    "phone": "64",
+    "id": "2186224",
+    "point": [
+      174.885971,
+      -40.900557
+    ]
+  },
+  "OM": {
+    "iso3": "OMN",
+    "numeric": "512",
+    "name": "Oman",
+    "capital": "Muscat",
+    "area": 309500.0,
+    "population": 5494691,
+    "continent": "AS",
+    "domain": ".om",
+    "currency": "OMR",
+    "phone": "968",
+    "id": "286963",
+    "point": [
+      55.923255,
+      21.512583
+    ]
+  },
+  "PA": {
+    "iso3": "PAN",
+    "numeric": "591",
+    "name": "Panama",
+    "capital": "Panama City",
+    "area": 78200.0,
+    "population": 4571189,
+    "continent": "NA",
+    "domain": ".pa",
+    "currency": "PAB",
+    "phone": "507",
+    "id": "3703430",
+    "point": [
+      -80.782127,
+      8.537981
+    ]
+  },
+  "PE": {
+    "iso3": "PER",
+    "numeric": "604",
+    "name": "Peru",
+    "capital": "Lima",
+    "area": 1285220.0,
+    "population": 34576665,
+    "continent": "SA",
+    "domain": ".pe",
+    "currency": "PEN",
+    "phone": "51",
+    "id": "3932488",
+    "point": [
+      -75.015152,
+      -9.189967
+    ]
+  },
+  "PF": {
+    "iso3": "PYF",
+    "numeric": "258",
+    "name": "French Polynesia",
+    "capital": "Papeete",
+    "area": 4167.0,
+    "population": 282465,
+    "continent": "OC",
+    "domain": ".pf",
+    "currency": "XPF",
+    "phone": "689",
+    "id": "4030656",
+    "point": [
+      -149.406843,
+      -17.679742
+    ]
+  },
+  "PG": {
+    "iso3": "PNG",
+    "numeric": "598",
+    "name": "Papua New Guinea",
+    "capital": "Port Moresby",
+    "area": 462840.0,
+    "population": 10762817,
+    "continent": "OC",
+    "domain": ".pg",
+    "currency": "PGK",
+    "phone": "675",
+    "id": "2088628",
+    "point": [
+      143.95555,
+      -6.314993
+    ]
+  },
+  "PH": {
+    "iso3": "PHL",
+    "numeric": "608",
+    "name": "Philippines",
+    "capital": "Manila",
+    "area": 300000.0,
+    "population": 116786962,
+    "continent": "AS",
+    "domain": ".ph",
+    "currency": "PHP",
+    "phone": "63",
+    "id": "1694008",
+    "point": [
+      121.774017,
+      12.879721
+    ]
+  },
+  "PK": {
+    "iso3": "PAK",
+    "numeric": "586",
+    "name": "Pakistan",
+    "capital": "Islamabad",
+    "area": 803940.0,
+    "population": 255219554,
+    "continent": "AS",
+    "domain": ".pk",
+    "currency": "PKR",
+    "phone": "92",
+    "id": "1168579",
+    "point": [
+      69.345116,
+      30.375321
+    ]
+  },
+  "PL": {
+    "iso3": "POL",
+    "numeric": "616",
+    "name": "Poland",
+    "capital": "Warsaw",
+    "area": 312685.0,
+    "population": 36435861,
+    "continent": "EU",
+    "domain": ".pl",
+    "currency": "PLN",
+    "phone": "48",
+    "id": "798544",
+    "point": [
+      19.145136,
+      51.919438
+    ]
+  },
+  "PM": {
+    "iso3": "SPM",
+    "numeric": "666",
+    "name": "Saint Pierre and Miquelon",
+    "capital": "Saint-Pierre",
+    "area": 242.0,
+    "population": 7012,
+    "continent": "NA",
+    "domain": ".pm",
+    "currency": "EUR",
+    "phone": "508",
+    "id": "3424932",
+    "point": [
+      -56.27111,
+      46.941936
+    ]
+  },
+  "PN": {
+    "iso3": "PCN",
+    "numeric": "612",
+    "name": "Pitcairn",
+    "capital": "Adamstown",
+    "area": 47.0,
+    "population": 46,
+    "continent": "OC",
+    "domain": ".pn",
+    "currency": "NZD",
+    "phone": "870",
+    "id": "4030699",
+    "point": [
+      -127.439308,
+      -24.703615
+    ]
+  },
+  "PR": {
+    "iso3": "PRI",
+    "numeric": "630",
+    "name": "Puerto Rico",
+    "capital": "San Juan",
+    "area": 9104.0,
+    "population": 3184835,
+    "continent": "NA",
+    "domain": ".pr",
+    "currency": "USD",
+    "phone": "+1-787 and 1-939",
+    "id": "4566966",
+    "point": [
+      -66.590149,
+      18.220833
+    ]
+  },
+  "PS": {
+    "iso3": "PSE",
+    "numeric": "275",
+    "name": "Palestinian Territory",
+    "capital": "East Jerusalem",
+    "area": 5970.0,
+    "population": 5413596,
+    "continent": "AS",
+    "domain": ".ps",
+    "currency": "ILS",
+    "phone": "970",
+    "id": "6254930",
+    "point": [
+      35.233154,
+      31.952162
+    ]
+  },
+  "PT": {
+    "iso3": "PRT",
+    "numeric": "620",
+    "name": "Portugal",
+    "capital": "Lisbon",
+    "area": 92391.0,
+    "population": 10804871,
+    "continent": "EU",
+    "domain": ".pt",
+    "currency": "EUR",
+    "phone": "351",
+    "id": "2264397",
+    "point": [
+      -8.224454,
+      39.399872
+    ]
+  },
+  "PW": {
+    "iso3": "PLW",
+    "numeric": "585",
+    "name": "Palau",
+    "capital": "Melekeok",
+    "area": 458.0,
+    "population": 17663,
+    "continent": "OC",
+    "domain": ".pw",
+    "currency": "USD",
+    "phone": "680",
+    "id": "1559582",
+    "point": [
+      134.58252,
+      7.51498
+    ]
+  },
+  "PY": {
+    "iso3": "PRY",
+    "numeric": "600",
+    "name": "Paraguay",
+    "capital": "Asuncion",
+    "area": 406750.0,
+    "population": 7013078,
+    "continent": "SA",
+    "domain": ".py",
+    "currency": "PYG",
+    "phone": "595",
+    "id": "3437598",
+    "point": [
+      -58.443832,
+      -23.442503
+    ]
+  },
+  "QA": {
+    "iso3": "QAT",
+    "numeric": "634",
+    "name": "Qatar",
+    "capital": "Doha",
+    "area": 11437.0,
+    "population": 2972215,
+    "continent": "AS",
+    "domain": ".qa",
+    "currency": "QAR",
+    "phone": "974",
+    "id": "289688",
+    "point": [
+      51.183884,
+      25.354826
+    ]
+  },
+  "RE": {
+    "iso3": "REU",
+    "numeric": "638",
+    "name": "Reunion",
+    "capital": "Saint-Denis",
+    "area": 2517.0,
+    "population": 776948,
+    "continent": "AF",
+    "domain": ".re",
+    "currency": "EUR",
+    "phone": "262",
+    "id": "935317",
+    "point": [
+      55.536384,
+      -21.115141
+    ]
+  },
+  "RO": {
+    "iso3": "ROU",
+    "numeric": "642",
+    "name": "Romania",
+    "capital": "Bucharest",
+    "area": 237500.0,
+    "population": 19020271,
+    "continent": "EU",
+    "domain": ".ro",
+    "currency": "RON",
+    "phone": "40",
+    "id": "798549",
+    "point": [
+      24.96676,
+      45.943161
+    ]
+  },
+  "RS": {
+    "iso3": "SRB",
+    "numeric": "688",
+    "name": "Serbia",
+    "capital": "Belgrade",
+    "area": 88361.0,
+    "population": 6549143,
+    "continent": "EU",
+    "domain": ".rs",
+    "currency": "RSD",
+    "phone": "381",
+    "id": "6290252",
+    "point": [
+      21.005859,
+      44.016521
+    ]
+  },
+  "RU": {
+    "iso3": "RUS",
+    "numeric": "643",
+    "name": "Russia",
+    "capital": "Moscow",
+    "area": 17100000.0,
+    "population": 143513328,
+    "continent": "EU",
+    "domain": ".ru",
+    "currency": "RUB",
+    "phone": "7",
+    "id": "2017370",
+    "point": [
+      105.318756,
+      61.52401
+    ]
+  },
+  "RW": {
+    "iso3": "RWA",
+    "numeric": "646",
+    "name": "Rwanda",
+    "capital": "Kigali",
+    "area": 26338.0,
+    "population": 14569341,
+    "continent": "AF",
+    "domain": ".rw",
+    "currency": "RWF",
+    "phone": "250",
+    "id": "49518",
+    "point": [
+      29.873888,
+      -1.940278
+    ]
+  },
+  "SA": {
+    "iso3": "SAU",
+    "numeric": "682",
+    "name": "Saudi Arabia",
+    "capital": "Riyadh",
+    "area": 1960582.0,
+    "population": 36973555,
+    "continent": "AS",
+    "domain": ".sa",
+    "currency": "SAR",
+    "phone": "966",
+    "id": "102358",
+    "point": [
+      45.079162,
+      23.885942
+    ]
+  },
+  "SB": {
+    "iso3": "SLB",
+    "numeric": "090",
+    "name": "Solomon Islands",
+    "capital": "Honiara",
+    "area": 28450.0,
+    "population": 838645,
+    "continent": "OC",
+    "domain": ".sb",
+    "currency": "SBD",
+    "phone": "677",
+    "id": "2103350",
+    "point": [
+      160.156194,
+      -9.64571
+    ]
+  },
+  "SC": {
+    "iso3": "SYC",
+    "numeric": "690",
+    "name": "Seychelles",
+    "capital": "Victoria",
+    "area": 455.0,
+    "population": 122730,
+    "continent": "AF",
+    "domain": ".sc",
+    "currency": "SCR",
+    "phone": "248",
+    "id": "241170",
+    "point": [
+      55.491977,
+      -4.679574
+    ]
+  },
+  "SD": {
+    "iso3": "SDN",
+    "numeric": "729",
+    "name": "Sudan",
+    "capital": "Khartoum",
+    "area": 1861484.0,
+    "population": 51662147,
+    "continent": "AF",
+    "domain": ".sd",
+    "currency": "SDG",
+    "phone": "249",
+    "id": "366755",
+    "point": [
+      30.217636,
+      12.862807
+    ]
+  },
+  "SS": {
+    "iso3": "SSD",
+    "numeric": "728",
+    "name": "South Sudan",
+    "capital": "Juba",
+    "area": 644329.0,
+    "population": 12188788,
+    "continent": "AF",
+    "domain": ".ss",
+    "currency": "SSP",
+    "phone": "211",
+    "id": "7909807",
+    "point": [
+      30.2,
+      7.3
+    ]
+  },
+  "SE": {
+    "iso3": "SWE",
+    "numeric": "752",
+    "name": "Sweden",
+    "capital": "Stockholm",
+    "area": 449964.0,
+    "population": 10596620,
+    "continent": "EU",
+    "domain": ".se",
+    "currency": "SEK",
+    "phone": "46",
+    "id": "2661886",
+    "point": [
+      18.643501,
+      60.128161
+    ]
+  },
+  "SG": {
+    "iso3": "SGP",
+    "numeric": "702",
+    "name": "Singapore",
+    "capital": "Singapore",
+    "area": 736.0,
+    "population": 6111175,
+    "continent": "AS",
+    "domain": ".sg",
+    "currency": "SGD",
+    "phone": "65",
+    "id": "1880251",
+    "point": [
+      103.819836,
+      1.352083
+    ]
+  },
+  "SH": {
+    "iso3": "SHN",
+    "numeric": "654",
+    "name": "Saint Helena",
+    "capital": "Jamestown",
+    "area": 410.0,
+    "population": 7460,
+    "continent": "AF",
+    "domain": ".sh",
+    "currency": "SHP",
+    "phone": "290",
+    "id": "3370751",
+    "point": [
+      -10.030696,
+      -24.143474
+    ]
+  },
+  "SI": {
+    "iso3": "SVN",
+    "numeric": "705",
+    "name": "Slovenia",
+    "capital": "Ljubljana",
+    "area": 20273.0,
+    "population": 2130986,
+    "continent": "EU",
+    "domain": ".si",
+    "currency": "EUR",
+    "phone": "386",
+    "id": "3190538",
+    "point": [
+      14.995463,
+      46.151241
+    ]
+  },
+  "SJ": {
+    "iso3": "SJM",
+    "numeric": "744",
+    "name": "Svalbard and Jan Mayen",
+    "capital": "Longyearbyen",
+    "area": 62049.0,
+    "population": 2550,
+    "continent": "EU",
+    "domain": ".sj",
+    "currency": "NOK",
+    "phone": "47",
+    "id": "607072",
+    "point": [
+      23.670272,
+      77.553604
+    ]
+  },
+  "SK": {
+    "iso3": "SVK",
+    "numeric": "703",
+    "name": "Slovakia",
+    "capital": "Bratislava",
+    "area": 48845.0,
+    "population": 5413813,
+    "continent": "EU",
+    "domain": ".sk",
+    "currency": "EUR",
+    "phone": "421",
+    "id": "3057568",
+    "point": [
+      19.699024,
+      48.669026
+    ]
+  },
+  "SL": {
+    "iso3": "SLE",
+    "numeric": "694",
+    "name": "Sierra Leone",
+    "capital": "Freetown",
+    "area": 71740.0,
+    "population": 8819794,
+    "continent": "AF",
+    "domain": ".sl",
+    "currency": "SLE",
+    "phone": "232",
+    "id": "2403846",
+    "point": [
+      -11.779889,
+      8.460555
+    ]
+  },
+  "SM": {
+    "iso3": "SMR",
+    "numeric": "674",
+    "name": "San Marino",
+    "capital": "San Marino",
+    "area": 61.2,
+    "population": 34109,
+    "continent": "EU",
+    "domain": ".sm",
+    "currency": "EUR",
+    "phone": "378",
+    "id": "3168068",
+    "point": [
+      12.457777,
+      43.94236
+    ]
+  },
+  "SN": {
+    "iso3": "SEN",
+    "numeric": "686",
+    "name": "Senegal",
+    "capital": "Dakar",
+    "area": 196190.0,
+    "population": 18931966,
+    "continent": "AF",
+    "domain": ".sn",
+    "currency": "XOF",
+    "phone": "221",
+    "id": "2245662",
+    "point": [
+      -14.452362,
+      14.497401
+    ]
+  },
+  "SO": {
+    "iso3": "SOM",
+    "numeric": "706",
+    "name": "Somalia",
+    "capital": "Mogadishu",
+    "area": 637657.0,
+    "population": 19654739,
+    "continent": "AF",
+    "domain": ".so",
+    "currency": "SOS",
+    "phone": "252",
+    "id": "51537",
+    "point": [
+      46.199616,
+      5.152149
+    ]
+  },
+  "SR": {
+    "iso3": "SUR",
+    "numeric": "740",
+    "name": "Suriname",
+    "capital": "Paramaribo",
+    "area": 163270.0,
+    "population": 639850,
+    "continent": "SA",
+    "domain": ".sr",
+    "currency": "SRD",
+    "phone": "597",
+    "id": "3382998",
+    "point": [
+      -56.027783,
+      3.919305
+    ]
+  },
+  "ST": {
+    "iso3": "STP",
+    "numeric": "678",
+    "name": "Sao Tome and Principe",
+    "capital": "Sao Tome",
+    "area": 1001.0,
+    "population": 240254,
+    "continent": "AF",
+    "domain": ".st",
+    "currency": "STN",
+    "phone": "239",
+    "id": "2410758",
+    "point": [
+      6.613081,
+      0.18636
+    ]
+  },
+  "SV": {
+    "iso3": "SLV",
+    "numeric": "222",
+    "name": "El Salvador",
+    "capital": "San Salvador",
+    "area": 21040.0,
+    "population": 6365503,
+    "continent": "NA",
+    "domain": ".sv",
+    "currency": "USD",
+    "phone": "503",
+    "id": "3585968",
+    "point": [
+      -88.89653,
+      13.794185
+    ]
+  },
+  "SX": {
+    "iso3": "SXM",
+    "numeric": "534",
+    "name": "Sint Maarten",
+    "capital": "Philipsburg",
+    "area": 34.0,
+    "population": 43923,
+    "continent": "NA",
+    "domain": ".sx",
+    "currency": "XCG",
+    "phone": "599",
+    "id": "7609695",
+    "point": [
+      -63.05,
+      18.03
+    ]
+  },
+  "SY": {
+    "iso3": "SYR",
+    "numeric": "760",
+    "name": "Syria",
+    "capital": "Damascus",
+    "area": 185180.0,
+    "population": 25620427,
+    "continent": "AS",
+    "domain": ".sy",
+    "currency": "SYP",
+    "phone": "963",
+    "id": "163843",
+    "point": [
+      38.996815,
+      34.802075
+    ]
+  },
+  "SZ": {
+    "iso3": "SWZ",
+    "numeric": "748",
+    "name": "Eswatini",
+    "capital": "Mbabane",
+    "area": 17363.0,
+    "population": 1256174,
+    "continent": "AF",
+    "domain": ".sz",
+    "currency": "SZL",
+    "phone": "268",
+    "id": "934841",
+    "point": [
+      31.465866,
+      -26.522503
+    ]
+  },
+  "TC": {
+    "iso3": "TCA",
+    "numeric": "796",
+    "name": "Turks and Caicos Islands",
+    "capital": "Cockburn Town",
+    "area": 948.0,
+    "population": 46855,
+    "continent": "NA",
+    "domain": ".tc",
+    "currency": "USD",
+    "phone": "+1-649",
+    "id": "3576916",
+    "point": [
+      -71.797928,
+      21.694025
+    ]
+  },
+  "TD": {
+    "iso3": "TCD",
+    "numeric": "148",
+    "name": "Chad",
+    "capital": "N'Djamena",
+    "area": 1284000.0,
+    "population": 21003705,
+    "continent": "AF",
+    "domain": ".td",
+    "currency": "XAF",
+    "phone": "235",
+    "id": "2434508",
+    "point": [
+      18.732207,
+      15.454166
+    ]
+  },
+  "TF": {
+    "iso3": "ATF",
+    "numeric": "260",
+    "name": "French Southern Territories",
+    "capital": "Port-aux-Francais",
+    "area": 7829.0,
+    "population": 140,
+    "continent": "AN",
+    "domain": ".tf",
+    "currency": "EUR",
+    "phone": "",
+    "id": "1546748",
+    "point": [
+      69.348557,
+      -49.280366
+    ]
+  },
+  "TG": {
+    "iso3": "TGO",
+    "numeric": "768",
+    "name": "Togo",
+    "capital": "Lome",
+    "area": 56785.0,
+    "population": 8591626,
+    "continent": "AF",
+    "domain": ".tg",
+    "currency": "XOF",
+    "phone": "228",
+    "id": "2363686",
+    "point": [
+      0.824782,
+      8.619543
+    ]
+  },
+  "TH": {
+    "iso3": "THA",
+    "numeric": "764",
+    "name": "Thailand",
+    "capital": "Bangkok",
+    "area": 514000.0,
+    "population": 71619863,
+    "continent": "AS",
+    "domain": ".th",
+    "currency": "THB",
+    "phone": "66",
+    "id": "1605651",
+    "point": [
+      100.992541,
+      15.870032
+    ]
+  },
+  "TJ": {
+    "iso3": "TJK",
+    "numeric": "762",
+    "name": "Tajikistan",
+    "capital": "Dushanbe",
+    "area": 143100.0,
+    "population": 10786734,
+    "continent": "AS",
+    "domain": ".tj",
+    "currency": "TJS",
+    "phone": "992",
+    "id": "1220409",
+    "point": [
+      71.276093,
+      38.861034
+    ]
+  },
+  "TK": {
+    "iso3": "TKL",
+    "numeric": "772",
+    "name": "Tokelau",
+    "capital": "",
+    "area": 10.0,
+    "population": 1466,
+    "continent": "OC",
+    "domain": ".tk",
+    "currency": "NZD",
+    "phone": "690",
+    "id": "4031074",
+    "point": [
+      -171.855881,
+      -8.967363
+    ]
+  },
+  "TL": {
+    "iso3": "TLS",
+    "numeric": "626",
+    "name": "Timor Leste",
+    "capital": "Dili",
+    "area": 15007.0,
+    "population": 1418517,
+    "continent": "OC",
+    "domain": ".tl",
+    "currency": "USD",
+    "phone": "670",
+    "id": "1966436",
+    "point": [
+      125.727539,
+      -8.874217
+    ]
+  },
+  "TM": {
+    "iso3": "TKM",
+    "numeric": "795",
+    "name": "Turkmenistan",
+    "capital": "Ashgabat",
+    "area": 488100.0,
+    "population": 7618847,
+    "continent": "AS",
+    "domain": ".tm",
+    "currency": "TMT",
+    "phone": "993",
+    "id": "1218197",
+    "point": [
+      59.556278,
+      38.969719
+    ]
+  },
+  "TN": {
+    "iso3": "TUN",
+    "numeric": "788",
+    "name": "Tunisia",
+    "capital": "Tunis",
+    "area": 163610.0,
+    "population": 12348573,
+    "continent": "AF",
+    "domain": ".tn",
+    "currency": "TND",
+    "phone": "216",
+    "id": "2464461",
+    "point": [
+      9.537499,
+      33.886917
+    ]
+  },
+  "TO": {
+    "iso3": "TON",
+    "numeric": "776",
+    "name": "Tonga",
+    "capital": "Nuku'alofa",
+    "area": 748.0,
+    "population": 103742,
+    "continent": "OC",
+    "domain": ".to",
+    "currency": "TOP",
+    "phone": "676",
+    "id": "4032283",
+    "point": [
+      -175.198242,
+      -21.178986
+    ]
+  },
+  "TR": {
+    "iso3": "TUR",
+    "numeric": "792",
+    "name": "Turkey",
+    "capital": "Ankara",
+    "area": 780580.0,
+    "population": 85878556,
+    "continent": "AS",
+    "domain": ".tr",
+    "currency": "TRY",
+    "phone": "90",
+    "id": "298795",
+    "point": [
+      35.243322,
+      38.963745
+    ]
+  },
+  "TT": {
+    "iso3": "TTO",
+    "numeric": "780",
+    "name": "Trinidad and Tobago",
+    "capital": "Port of Spain",
+    "area": 5128.0,
+    "population": 1367764,
+    "continent": "NA",
+    "domain": ".tt",
+    "currency": "TTD",
+    "phone": "+1-868",
+    "id": "3573591",
+    "point": [
+      -61.222503,
+      10.691803
+    ]
+  },
+  "TV": {
+    "iso3": "TUV",
+    "numeric": "798",
+    "name": "Tuvalu",
+    "capital": "Funafuti",
+    "area": 26.0,
+    "population": 9492,
+    "continent": "OC",
+    "domain": ".tv",
+    "currency": "AUD",
+    "phone": "688",
+    "id": "2110297",
+    "point": [
+      177.64933,
+      -7.109535
+    ]
+  },
+  "TW": {
+    "iso3": "TWN",
+    "numeric": "158",
+    "name": "Taiwan",
+    "capital": "Taipei",
+    "area": 35980.0,
+    "population": 23451837,
+    "continent": "AS",
+    "domain": ".tw",
+    "currency": "TWD",
+    "phone": "886",
+    "id": "1668284",
+    "point": [
+      120.960515,
+      23.69781
+    ]
+  },
+  "TZ": {
+    "iso3": "TZA",
+    "numeric": "834",
+    "name": "Tanzania",
+    "capital": "Dodoma",
+    "area": 945087.0,
+    "population": 70545865,
+    "continent": "AF",
+    "domain": ".tz",
+    "currency": "TZS",
+    "phone": "255",
+    "id": "149590",
+    "point": [
+      34.888822,
+      -6.369028
+    ]
+  },
+  "UA": {
+    "iso3": "UKR",
+    "numeric": "804",
+    "name": "Ukraine",
+    "capital": "Kyiv",
+    "area": 603700.0,
+    "population": 38980376,
+    "continent": "EU",
+    "domain": ".ua",
+    "currency": "UAH",
+    "phone": "380",
+    "id": "690791",
+    "point": [
+      31.16558,
+      48.379433
+    ]
+  },
+  "UG": {
+    "iso3": "UGA",
+    "numeric": "800",
+    "name": "Uganda",
+    "capital": "Kampala",
+    "area": 236040.0,
+    "population": 51384894,
+    "continent": "AF",
+    "domain": ".ug",
+    "currency": "UGX",
+    "phone": "256",
+    "id": "226074",
+    "point": [
+      32.290275,
+      1.373333
+    ]
+  },
+  "UM": {
+    "iso3": "UMI",
+    "numeric": "581",
+    "name": "United States Minor Outlying Islands",
+    "capital": "",
+    "area": 0.0,
+    "population": 0,
+    "continent": "OC",
+    "domain": ".um",
+    "currency": "USD",
+    "phone": "1",
+    "id": "5854968",
+    "point": [
+      -177.37,
+      28.21
+    ]
+  },
+  "US": {
+    "iso3": "USA",
+    "numeric": "840",
+    "name": "United States",
+    "capital": "Washington",
+    "area": 9629091.0,
+    "population": 341784857,
+    "continent": "NA",
+    "domain": ".us",
+    "currency": "USD",
+    "phone": "1",
+    "id": "6252001",
+    "point": [
+      -95.712891,
+      37.09024
+    ]
+  },
+  "UY": {
+    "iso3": "URY",
+    "numeric": "858",
+    "name": "Uruguay",
+    "capital": "Montevideo",
+    "area": 176220.0,
+    "population": 3384688,
+    "continent": "SA",
+    "domain": ".uy",
+    "currency": "UYU",
+    "phone": "598",
+    "id": "3439705",
+    "point": [
+      -55.765835,
+      -32.522779
+    ]
+  },
+  "UZ": {
+    "iso3": "UZB",
+    "numeric": "860",
+    "name": "Uzbekistan",
+    "capital": "Tashkent",
+    "area": 447400.0,
+    "population": 37053428,
+    "continent": "AS",
+    "domain": ".uz",
+    "currency": "UZS",
+    "phone": "998",
+    "id": "1512440",
+    "point": [
+      64.585262,
+      41.377491
+    ]
+  },
+  "VA": {
+    "iso3": "VAT",
+    "numeric": "336",
+    "name": "Vatican",
+    "capital": "Vatican City",
+    "area": 0.44,
+    "population": 921,
+    "continent": "EU",
+    "domain": ".va",
+    "currency": "EUR",
+    "phone": "379",
+    "id": "3164670",
+    "point": [
+      12.453389,
+      41.902916
+    ]
+  },
+  "VC": {
+    "iso3": "VCT",
+    "numeric": "670",
+    "name": "Saint Vincent and the Grenadines",
+    "capital": "Kingstown",
+    "area": 389.0,
+    "population": 99924,
+    "continent": "NA",
+    "domain": ".vc",
+    "currency": "XCD",
+    "phone": "+1-784",
+    "id": "3577815",
+    "point": [
+      -61.287228,
+      12.984305
+    ]
+  },
+  "VE": {
+    "iso3": "VEN",
+    "numeric": "862",
+    "name": "Venezuela",
+    "capital": "Caracas",
+    "area": 912050.0,
+    "population": 28516896,
+    "continent": "SA",
+    "domain": ".ve",
+    "currency": "VES",
+    "phone": "58",
+    "id": "3625428",
+    "point": [
+      -66.58973,
+      6.42375
+    ]
+  },
+  "VG": {
+    "iso3": "VGB",
+    "numeric": "092",
+    "name": "British Virgin Islands",
+    "capital": "Road Town",
+    "area": 153.0,
+    "population": 39732,
+    "continent": "NA",
+    "domain": ".vg",
+    "currency": "USD",
+    "phone": "+1-284",
+    "id": "3577718",
+    "point": [
+      -64.639968,
+      18.420695
+    ]
+  },
+  "VI": {
+    "iso3": "VIR",
+    "numeric": "850",
+    "name": "U.S. Virgin Islands",
+    "capital": "Charlotte Amalie",
+    "area": 352.0,
+    "population": 103792,
+    "continent": "NA",
+    "domain": ".vi",
+    "currency": "USD",
+    "phone": "+1-340",
+    "id": "4796775",
+    "point": [
+      -64.896335,
+      18.335765
+    ]
+  },
+  "VN": {
+    "iso3": "VNM",
+    "numeric": "704",
+    "name": "Vietnam",
+    "capital": "Hanoi",
+    "area": 329560.0,
+    "population": 101598527,
+    "continent": "AS",
+    "domain": ".vn",
+    "currency": "VND",
+    "phone": "84",
+    "id": "1562822",
+    "point": [
+      108.277199,
+      14.058324
+    ]
+  },
+  "VU": {
+    "iso3": "VUT",
+    "numeric": "548",
+    "name": "Vanuatu",
+    "capital": "Port Vila",
+    "area": 12200.0,
+    "population": 335169,
+    "continent": "OC",
+    "domain": ".vu",
+    "currency": "VUV",
+    "phone": "678",
+    "id": "2134431",
+    "point": [
+      166.959158,
+      -15.376706
+    ]
+  },
+  "WF": {
+    "iso3": "WLF",
+    "numeric": "876",
+    "name": "Wallis and Futuna",
+    "capital": "Mata Utu",
+    "area": 274.0,
+    "population": 16025,
+    "continent": "OC",
+    "domain": ".wf",
+    "currency": "XPF",
+    "phone": "681",
+    "id": "4034749",
+    "point": [
+      -177.156097,
+      -13.768752
+    ]
+  },
+  "WS": {
+    "iso3": "WSM",
+    "numeric": "882",
+    "name": "Samoa",
+    "capital": "Apia",
+    "area": 2944.0,
+    "population": 219306,
+    "continent": "OC",
+    "domain": ".ws",
+    "currency": "WST",
+    "phone": "685",
+    "id": "4034894",
+    "point": [
+      -172.104629,
+      -13.759029
+    ]
+  },
+  "YE": {
+    "iso3": "YEM",
+    "numeric": "887",
+    "name": "Yemen",
+    "capital": "Sanaa",
+    "area": 527970.0,
+    "population": 41773878,
+    "continent": "AS",
+    "domain": ".ye",
+    "currency": "YER",
+    "phone": "967",
+    "id": "69543",
+    "point": [
+      48.516388,
+      15.552727
+    ]
+  },
+  "YT": {
+    "iso3": "MYT",
+    "numeric": "175",
+    "name": "Mayotte",
+    "capital": "Mamoudzou",
+    "area": 374.0,
+    "population": 279471,
+    "continent": "AF",
+    "domain": ".yt",
+    "currency": "EUR",
+    "phone": "262",
+    "id": "1024031",
+    "point": [
+      45.166244,
+      -12.8275
+    ]
+  },
+  "ZA": {
+    "iso3": "ZAF",
+    "numeric": "710",
+    "name": "South Africa",
+    "capital": "Pretoria",
+    "area": 1219912.0,
+    "population": 64747319,
+    "continent": "AF",
+    "domain": ".za",
+    "currency": "ZAR",
+    "phone": "27",
+    "id": "953987",
+    "point": [
+      22.937506,
+      -30.559482
+    ]
+  },
+  "ZM": {
+    "iso3": "ZMB",
+    "numeric": "894",
+    "name": "Zambia",
+    "capital": "Lusaka",
+    "area": 752614.0,
+    "population": 21913874,
+    "continent": "AF",
+    "domain": ".zm",
+    "currency": "ZMW",
+    "phone": "260",
+    "id": "895949",
+    "point": [
+      27.849332,
+      -13.133897
+    ]
+  },
+  "ZW": {
+    "iso3": "ZWE",
+    "numeric": "716",
+    "name": "Zimbabwe",
+    "capital": "Harare",
+    "area": 390580.0,
+    "population": 16950795,
+    "continent": "AF",
+    "domain": ".zw",
+    "currency": "ZWG",
+    "phone": "263",
+    "id": "878675",
+    "point": [
+      29.154857,
+      -19.015438
+    ]
+  }
+}

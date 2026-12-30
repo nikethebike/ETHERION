@@ -82,7 +82,13 @@ def bulletin(data, now):
         if low is not None and high is not None and low <= high:
             parts.append(f"Прогноз на завтра: от {signed(low)} до {signed(high)} градусов.")
     parts.append("Официальные штормовые предупреждения этим эфиром не проверяются.")
-    return {"text": " ".join(parts), "observedAt": int(stamp)*1000,
+    fields = {"Погода сейчас": " · ".join(filter(None, (sky, f"{temp:g} °C" if temp is not None else ""))),
+              "Расчёт погоды": updated.strftime("%d.%m.%Y %H:%M UTC")}
+    if wind is not None and wind >= 0:
+        fields["Ветер"] = f"{wind:g} м/с"
+    if humidity is not None and 0 <= humidity <= 100:
+        fields["Влажность"] = f"{humidity:g} %"
+    return {"fields": fields, "text": " ".join(parts), "observedAt": int(stamp)*1000,
             "source": SOURCE, "warnings": WARNINGS, "refreshSeconds": REFRESH}
 
 

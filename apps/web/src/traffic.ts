@@ -31,7 +31,7 @@ function glyph(plane:boolean){
     'M32 2 L48 24 L48 57 L32 53 L16 57 L16 24 Z')
   ctx.strokeStyle='#08111e';ctx.lineWidth=5;ctx.stroke(shape)
   ctx.fillStyle=plane?'#89ebff':'#58adff';ctx.fill(shape)
-  return c
+  return c.toDataURL()
 }
 
 export function trafficMarkers(v:Viewer){
@@ -48,7 +48,7 @@ export function trafficMarkers(v:Viewer){
       previous.set(t.id,t)
       const b=markers.get(t.id)??collection.add({id:t.id,image:icons[t.layer],width:23,height:23,
           alignedAxis:Cesium.Cartesian3.UNIT_Z,
-          scaleByDistance:new Cesium.NearFarScalar(100000,.98,8500000,.24)})
+          scaleByDistance:new Cesium.NearFarScalar(100000,.98,8500000,.52)})
       markers.set(t.id,b)
       b.position=Cesium.Cartesian3.fromDegrees(...t.point,t.elevation||8)
       b.rotation=-Cesium.Math.toRadians(t.heading||0)

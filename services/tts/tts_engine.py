@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from tts_paths import DATA_DIR
+from russian_speech import prepare_russian
 
 # Hugging Face reads its cache location when qwen_tts is imported.
 local_cache = DATA_DIR / "models" / "huggingface"
@@ -182,6 +183,11 @@ class TTSEngine:
             raise TTSEngineError("Text is too long. Maximum: 5000 characters.")
 
         profile = self.prepare(profile_id)
+
+        if profile.language.casefold() == "russian":
+            text = prepare_russian(text)
+            if len(text) > 5000:
+                raise TTSEngineError("Expanded speech exceeds 5000 characters.")
 
         print(f"Voice: {profile.name} ({profile.profile_id})")
         print(f"Generation method: {profile.generation_method}")

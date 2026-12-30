@@ -47,7 +47,7 @@ function describe(s:Station){
     :class="{west:box.west,selected:box.item.id===selected,expanded:box===group}"
     :style="{left:box.x+'px',top:box.y+'px',width:width+'px',height:height+'px'}">
     <button class="station" :title="box.item.name+' · '+describe(box.item)" @click="pick(box.item)">
-      <b>{{box.item.id===selected&&playing?'● ':'▶ '}}{{box.item.name}}</b>
+      <b>{{box.item.id===selected&&playing?'● ':'▶ '}}{{box.item.approximate?'≈ ':''}}{{box.item.name}}</b>
       <small>{{box.item.id===selected&&playing&&track?track:describe(box.item)}}</small>
     </button>
     <button v-if="box.pin.members.length>1" class="more" :aria-expanded="box===group"

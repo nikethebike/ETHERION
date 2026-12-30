@@ -6,3 +6,5 @@ Pillow==13.0.0
 pyproj==3.8.0
 tzdata==2026.6
 truststore==0.10.5
+beautifulsoup4==4.15.0
+pdfplumber==0.11.11

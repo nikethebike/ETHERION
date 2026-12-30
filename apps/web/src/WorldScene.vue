@@ -42,7 +42,7 @@ watch(()=>props.world.enabled.birds,(active,_,cleanup)=>{
 </script>
 <template>
   <GlobePins :viewer="viewer" :rows="world.rows" :labels="world.labels" :blocked="blocked" :info="info"
-    :square="item=>item.kind==='nuclear'" v-model:selected="world.selected" @reserve="emit('reserve',$event)" v-slot="{item}">
+    :symbol="item=>item.kind==='rail'?'trains':item.kind" v-model:selected="world.selected" @reserve="emit('reserve',$event)" v-slot="{item}">
     <strong>{{item.label}}</strong>
     <span v-for="line in item.lines" :key="line">{{line}}</span>
     <a :href="item.url" target="_blank" rel="noopener noreferrer">{{item.source}} ↗</a>

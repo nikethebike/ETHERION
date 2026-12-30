@@ -12,14 +12,40 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
   const location=shallowRef<Target>(),bulletin=shallowRef<Bulletin>()
   const resolving=ref(false)
   let timer=0,controller:AbortController|undefined,lookup:AbortController|undefined
-  let url='',lastFetch=0,stamp=0,sequence=0,blocked=false
+  let url='',lastFetch=0,sequence=0,blocked=false,index=0
+  let parts:string[]=[],clips:Promise<Blob>[]=[]
+  let synthesis=new AbortController()
+  function resetClips(){
+    synthesis.abort()
+    synthesis=new AbortController()
+    index=0
+    parts=[]
+    clips=[]
+    clearAudio()
+  }
+  async function render(text:string,signal:AbortSignal){
+    const res=await fetch('/api/tts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+      signal,body:JSON.stringify({text})})
+    if(!res.ok)throw Error('Не удалось озвучить сводку. Проверьте локальный синтез речи.')
+    const blob=await res.blob()
+    if(blob.size<=44||!blob.type.startsWith('audio/'))throw Error('Синтезатор вернул пустую запись')
+    return blob
+  }
+  function clip(i:number){
+    if(!clips[i]){
+      const cache=clips
+      const pending=cache[i]=render(parts[i],synthesis.signal)
+      // A prefetched clip can fail while the previous one is playing.
+      pending.catch(()=>{if(cache[i]===pending)delete cache[i]})
+    }
+    return clips[i]
+  }
   function clearAudio(){
     audio.pause()
     audio.removeAttribute('src')
     audio.load()
     if(url)URL.revokeObjectURL(url)
     url=''
-    stamp=0
   }
   function stop(){
     ++sequence
@@ -30,7 +56,7 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
     lookup=undefined
     resolving.value=false
     controller=undefined
-    clearAudio()
+    resetClips()
     bulletin.value=undefined
     lastFetch=0
     blocked=false
@@ -46,7 +72,7 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
     if(duck.value){status.value='Пауза на время диалога';schedule(1000);return}
     const id=sequence, request=controller=new AbortController()
     try{
-      if(!fresh()||Date.now()-lastFetch>=REFRESH){
+      if(!fresh()||(index===0&&Date.now()-lastFetch>=REFRESH)){
         status.value='Обновление сводки…'
         const [lon,lat]=location.value.point
         const res=await fetch('/api/radio/weather?'+new URLSearchParams({lat:String(lat),lon:String(lon)}),{headers,signal:request.signal})
@@ -55,40 +81,46 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
         if(id!==sequence)return
         if(!Number.isFinite(data.observedAt)||typeof data.text!=='string'||Date.now()-data.observedAt>MAX_AGE)
           throw Error('Нет свежей сводки')
+        if(data.observedAt!==bulletin.value?.observedAt||data.text!==bulletin.value?.text){
+          resetClips()
+          const city=location.value.name.split(' · ')[0]
+          parts=['В эфире погодное радио Эфирион. '+city+'.',...data.text.split(/(?<=[.!?])\s+/u).filter(Boolean)]
+        }
         bulletin.value=data
         lastFetch=Date.now()
       }
-      if(!url||stamp!==bulletin.value!.observedAt){
-        status.value='Синтез сводки…'
-        const res=await fetch('/api/tts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
-          signal:request.signal,body:JSON.stringify({text:'В эфире погодное радио Эфирион. '+location.value.name+'. '+bulletin.value!.text})})
-        if(!res.ok)throw Error('Не удалось озвучить сводку')
-        const blob=await res.blob()
+      if(!url){
+        status.value='Синтез сводки · '+(index+1)+' из '+parts.length
+        const blob=await clip(index)
         if(id!==sequence)return
-        clearAudio()
         url=URL.createObjectURL(blob)
         audio.src=url
-        stamp=bulletin.value!.observedAt
       }
       if(!fresh())throw Error('Нет свежей сводки')
       if(duck.value){status.value='Пауза на время диалога';schedule(1000);return}
-      audio.currentTime=0
       await audio.play()
+      if(id===sequence&&index+1<parts.length)void clip(index+1)
       if(id===sequence)status.value='В эфире · синтез Марка'
     }catch(error){
       if(id!==sequence||request.signal.aborted)return
+      if(duck.value){status.value='Пауза на время диалога';schedule(1000);return}
       audio.pause()
       blocked=error instanceof DOMException&&error.name==='NotAllowedError'
       status.value=blocked?'Нажмите ▶ для звука':error instanceof Error?error.message:'Сводка недоступна'
       if(!blocked){
         clearAudio()
-        bulletin.value=undefined
-        lastFetch=0
         schedule(REPEAT)
       }
     }finally{if(controller===request)controller=undefined}
   }
-  audio.onended=()=>{if(!active.value)return;status.value='До следующей сводки';schedule(REPEAT)}
+  audio.onended=()=>{
+    if(!active.value||!url)return
+    clearAudio()
+    if(++index<parts.length){schedule(0);return}
+    index=0
+    status.value='До следующей сводки'
+    schedule(REPEAT)
+  }
   audio.onerror=()=>{if(!active.value||!url)return;status.value='Ошибка воспроизведения';clearAudio();schedule(REPEAT)}
   watch(volume,v=>{audio.volume=v},{immediate:true})
   watch(duck,busy=>{
@@ -98,10 +130,7 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
       clearTimeout(timer)
       status.value='Пауза на время диалога'
     }else if(!blocked){
-      if(url&&!audio.ended&&audio.currentTime>0&&fresh()){
-        void audio.play().then(()=>{if(active.value)status.value='В эфире · синтез Марка'})
-          .catch(()=>{if(active.value){blocked=true;status.value='Нажмите ▶ для звука'}})
-      }else schedule(0)
+      schedule(0)
     }
   })
   function start(place:Target){
@@ -144,8 +173,14 @@ export function useWeatherRadio(online:Ref<boolean>,duck:Ref<boolean>,volume:Ref
   }
   function repeat(){
     if(!active.value||controller)return
+    if(blocked&&url&&fresh()&&!duck.value){
+      blocked=false
+      void cycle()
+      return
+    }
     blocked=false
-    audio.pause()
+    index=0
+    clearAudio()
     schedule(0)
   }
   function visibility(){

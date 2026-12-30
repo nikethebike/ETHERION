@@ -434,12 +434,12 @@ async function ask(text:string, aloud:boolean) {
   const command=text.toLowerCase().replace(/ё/g,'е').replace(/[^а-я0-9 ]/g,' ').replace(/\s+/g,' ').trim()
   const subject=command.replace(/^(марк|эфирион) /,'').replace(/^(расскажи|покажи|открой|озвучь) (мне )?/,'')
     .replace(/ в проекции$/,'')
-  const pointing=/^(что (это )?за |(про |об? )?(этот|этом|этого|это|эту|этой|выбран[а-я]+|выделен[а-я]+) |(карточку|проекцию) (этого |выбранного )?)(спутник|станци|самолет|борт|рейс|судн|корабл|объект)[а-я]*$/
+  const pointing=/^(что (это )?за |(про |об? )?(этот|этом|этого|это|эта|эту|этой|выбран[а-я]+|выделен[а-я]+) |(карточку|проекцию) (этого |этой |выбранного |выбранной )?)(город|стран|спутник|станци|самолет|борт|рейс|судн|корабл|объект)[а-я]*$/
   if(orbit.value&&(pointing.test(subject)||/^(о нем|о ней|про него|про нее)$/.test(subject))){
     const data=atlas.value?.selectedBrief()
     if(!data)return speak(result.answer='Сначала выберите объект на карте.')
-    const requested=/спутник|станци/.test(subject)?'space':/самолет|рейс|борт/.test(subject)?'air':/судн|корабл/.test(subject)?'ship':''
-    const actual=data.orbit?.identity.NORAD?'space':data.orbit?.identity.MMSI?'ship':'air'
+    const requested=/город/.test(subject)?'city':/стран/.test(subject)?'country':/спутник|станци/.test(subject)?'space':/самолет|рейс|борт/.test(subject)?'air':/судн|корабл/.test(subject)?'ship':''
+    const actual=data.orbit?.placeKind||(data.orbit?.identity.NORAD?'space':data.orbit?.identity.MMSI?'ship':'air')
     if(requested&&actual!==requested)return speak(result.answer='Сейчас выбран другой объект. Уточните выбор на карте.')
     result.answer=summary(data).join(' ')
     result.steps.push('Карточка найдена')

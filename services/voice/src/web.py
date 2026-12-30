@@ -26,6 +26,7 @@ from .orbit_radio import register_radio
 from .earth_archive import register_archive
 from .orbit_weather import weather_handler
 from .weather_radio import weather_radio_handler
+from .orbit_hydro import register_hydro
 from .orbit_world import register_world
 from .orbit_network import register_network
 from .orbit_air import register_air
@@ -185,6 +186,7 @@ def create_app():
     register_roads(app)
     register_air(app)
     register_world(app)
+    register_hydro(app)
     register_network(app)
     register_radio(app, DATA_DIR / "radio" / "library.sqlite3")
     app.router.add_get("/api/radio/weather", weather_radio_handler())

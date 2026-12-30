@@ -1,5 +1,6 @@
 """Public connectivity indicators. All upstream URLs are fixed, including for DNS lookups."""
 import asyncio
+import html
 import io
 import ipaddress
 import json
@@ -9,7 +10,7 @@ import ssl
 import time
 import zipfile
 from pathlib import Path
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -24,29 +25,48 @@ RADAR = "https://api.cloudflare.com/client/v4/radar/annotations/outages/location
 ERRORS = (ValueError, KeyError, TypeError, IndexError, OSError, TimeoutError, aiohttp.ClientError, zipfile.BadZipFile)
 
 
-async def fetch(session, url, params=None, *, raw=False, headers=None):
+async def fetch(session, url, params=None, *, raw=False, headers=None, limit=5_000_000):
     async with session.get(url, params=params, headers=headers, allow_redirects=False) as response:
         if response.status != 200:
             raise ValueError("upstream")
         data = bytearray()
         async for part in response.content.iter_chunked(65536):
             data.extend(part)
-            if len(data) > 5_000_000:
+            if len(data) > limit:
                 raise ValueError("size")
         return bytes(data) if raw else json.loads(data)
 
 
-def news(blob):
+def gdelt_lines(blob, limit):
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         file, = archive.infolist()
-        if file.file_size > 16_000_000:
+        if file.file_size > limit:
             raise ValueError("size")
-        lines = archive.read(file).decode("utf8", "replace").splitlines()
+        with archive.open(file) as stream:
+            for line in stream:
+                yield line.rstrip(b"\r\n").split(b"\t")
+
+
+def news(blob, gkg):
+    # Join only the matching batch. Never fetch publisher URLs from the feed.
+    titles = {}
+    for fields in gdelt_lines(gkg, 96_000_000):
+        if len(fields) < 27:
+            continue
+        match = re.search(rb"<PAGE_TITLE>(.*?)</PAGE_TITLE>", fields[26])
+        if not match:
+            continue
+        title = " ".join(html.unescape(match[1].decode("utf8", "replace")).split())
+        if title and not re.match(r"(?i)^(?:https?://|www\.)", title):
+            titles[fields[4]] = title[:500]
     points = {}
     seen = set()
-    for line in lines:
-        fields = line.split("\t")
-        if len(fields) != 61 or fields[51] == "0":
+    for raw in gdelt_lines(blob, 16_000_000):
+        if len(raw) != 61 or raw[51] == b"0" or raw[60] not in titles:
+            continue
+        title = titles[raw[60]]
+        fields = [value.decode("utf8", "replace") for value in raw]
+        if not fields[52]:
             continue
         name, stamp, link = fields[52], fields[59], fields[60]
         # Events 2.0 ActionGeo_Lat / Long are columns 57 and 58 (one-based).
@@ -59,14 +79,13 @@ def news(blob):
                 continue
         except ValueError:
             continue
-        if not name or (name, link) in seen:
+        if (x, y, title) in seen:
             continue
-        seen.add((name, link))
+        seen.add((x, y, title))
         row = points.setdefault((x, y), dict(name=name[:120], count=0, stamp=stamp, links=[]))
         row["count"] += 1
         if len(row["links"]) < 3:
-            slug = unquote(url.path.rstrip("/").split("/")[-1]).replace("-", " ")
-            row["links"].append(dict(url=link, text=url.hostname+" · "+slug[:130]))
+            row["links"].append(dict(url=link, title=title, publisher=url.hostname))
     ordered = sorted(points.items(), key=lambda p: -p[1]["count"])[:100]
     return dict(type="FeatureCollection", features=[
         dict(type="Feature", geometry=dict(type="Point", coordinates=point), properties=row)
@@ -93,14 +112,34 @@ async def routing(session, item):
                 snapshot=ris.get("query_time"), url="https://stat.ripe.net/AS"+asn)
 
 
+async def gdelt_archive(session, url, limit):
+    # A newly announced archive can be temporarily unavailable.
+    for attempt in range(2):
+        try:
+            return await fetch(session, url, raw=True, limit=limit)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            if attempt or (isinstance(exc, ValueError) and str(exc) != "upstream"):
+                raise
+            await asyncio.sleep(1)
+
+
 async def feed(session, layer):
     now = int(time.time())
     if layer == "cables":
         return await fetch(session, "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json")
+    if layer == "regional":
+        from .orbit_regional_news import regional
+        return await regional(session, fetch)
     if layer == "news":
         manifest = await fetch(session, GDELT+"lastupdate.txt", raw=True)
-        filename = re.search(rb"/(\d{14}\.export\.CSV\.zip)\b", manifest)[1].decode()
-        return await asyncio.to_thread(news, await fetch(session, GDELT+filename, raw=True))
+        batch = re.search(rb"/(\d{14})\.export\.CSV\.zip\b", manifest)
+        if not batch:
+            raise ValueError("missing GDELT batch")
+        root = GDELT+batch[1].decode()
+        events, gkg = await asyncio.gather(
+            gdelt_archive(session, root+".export.CSV.zip", 5_000_000),
+            gdelt_archive(session, root+".gkg.csv.zip", 24_000_000))
+        return await asyncio.to_thread(news, events, gkg)
     if layer == "radar":
         token = os.getenv("ETHERION_CLOUDFLARE_RADAR_TOKEN")
         if not token:
@@ -180,19 +219,19 @@ def register_network(app):
 
     async def handler(request):
         layer = request.match_info["layer"]
-        if layer not in ("news", "bgp", "ioda", "radar", "cables", "network"):
+        if layer not in ("news", "regional", "bgp", "ioda", "radar", "cables", "network"):
             raise web.HTTPNotFound()
         key = resource(request.query.get("q", "").strip()[:255]) if layer == "network" else layer
 
         async def load():
             import truststore
-            connector = aiohttp.TCPConnector(ssl=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT), limit=4)
-            async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=18)) as session:
+            connector = aiohttp.TCPConnector(ssl=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT), limit=16 if layer == "regional" else 4)
+            async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=40 if layer in ("news", "regional") else 18)) as session:
                 data = await network(session, key) if layer == "network" else await feed(session, layer)
                 return dict(data=data, fetched=int(time.time()))
 
         try:
-            return web.json_response(await cache.get(key, 86400 if layer == "cables" else 300, load))
+            return web.json_response(await cache.get(key, 86400 if layer == "cables" else 900 if layer == "regional" else 300, load))
         except ERRORS:
             raise web.HTTPBadGateway(text="Источник временно недоступен") from None
 

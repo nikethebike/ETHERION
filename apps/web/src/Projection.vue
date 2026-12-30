@@ -8,6 +8,7 @@ import {link, summary, type Brief} from './research'
 
 const props=defineProps<{data:Brief, phase:string, current:number, error:string, voiceLevel:()=>number}>()
 defineEmits<{close:[], stop:[], play:[]}>()
+const PlaceLocator=defineAsyncComponent(()=>import('./PlaceLocator.vue'))
 const OrbitModel=defineAsyncComponent(()=>import('./OrbitModel.vue'))
 const failedImage=ref(false)
 const photo=computed(()=>{
@@ -72,7 +73,7 @@ const steps=computed(()=>props.data.orbit?[
         <div class="code-label live" role="status"><Radio/> {{stage}}</div>
         <div class="sphere">
           <Globe :scanning="!data.complete" :speaking="phase==='speaking'" :portrait="!!photo||!!data.orbit" :voice-level="voiceLevel"/>
-          <div v-if="data.orbit&&!photo" class="model"><OrbitModel :model="data.orbit.media.model"/></div>
+          <div v-if="data.orbit&&!photo" class="model"><PlaceLocator v-if="data.orbit.point" :point="data.orbit.point" :flag="data.orbit.flag"/><OrbitModel v-else :model="data.orbit.media.model"/></div>
           <AssistantMark v-if="!photo&&!data.orbit" mark class="projection-mark"
                          :phase="!data.complete?'thinking':phase"/>
           <div class="reticle" aria-hidden="true"><i v-for="i in 4" :key="i"></i></div>

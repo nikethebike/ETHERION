@@ -1,3 +1,4 @@
+import {placeTarget,type Place} from './orbitPlaces'
 import type {Cesium3DTileset,Viewer} from 'cesium'
 import type {Point,Target} from './orbit'
 declare const Cesium:typeof import('cesium')
@@ -16,14 +17,12 @@ export async function rows<T>(path:string,signal:AbortSignal):Promise<T[]> {
   return (await response.json()).rows
 }
 export async function findPlaces(name:string,signal:AbortSignal,mode:'auto'|'local'|'online'='auto'):Promise<Target[]> {
-  type Place={id:number,name:string,admin1?:string,country:string,latitude:number,longitude:number,elevation?:number,exact?:boolean}
   const q='?q='+encodeURIComponent(name)
   let cities=mode==='online'?[]:await rows<Place>('places'+q,signal)
   if(mode==='auto')cities=cities.filter(c=>c.exact)
   const local=cities.length>0
   if(!local&&mode!=='local')cities=await rows<Place>('cities'+q,signal)
-  return cities.map(c=>({id:'city-'+c.id,layer:'city',point:[c.longitude,c.latitude],elevation:c.elevation,
-    name:[...new Set([c.name,c.admin1,c.country].filter(Boolean))].join(' · '),description:local?'GeoNames · локальный справочник':'Open-Meteo · GeoNames'}))
+  return cities.map(c=>placeTarget(c,local))
 }
 
 export function atlasLayers(v:Viewer,report:(s:string)=>void) {

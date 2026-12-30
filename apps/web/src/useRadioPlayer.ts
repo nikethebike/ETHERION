@@ -4,10 +4,11 @@ import type {RadioAction,RadioQuery} from './radioIntent'
 import {kiwiAudio} from './kiwiAudio'
 import {attachStream} from './radioMedia'
 import {radioTuning} from './radioTuning'
+import {locateRadio,hasCoordinates,validPoint,type RadioLocation} from './radioLocation'
 import {useWeatherRadio} from './useWeatherRadio'
 
 export type Station={id:string,name:string,country:string,code:string,region:string,language:string,tags:string,
-  point:Point|null,codec:string,bitrate:number,checked:string,sdr?:{low:number,high:number,users:number,capacity:number},favorite?:boolean,played?:number}
+  derived?:boolean,approximate?:boolean,point:Point|null,codec:string,bitrate:number,checked:string,sdr?:{low:number,high:number,users:number,capacity:number},favorite?:boolean,played?:number}
 type Tab='catalog'|'favorites'|'history'|'sdr'|'weather'
 const api='/api/radio/'
 async function request<T>(path:string,method='GET',signal?:AbortSignal):Promise<T>{
@@ -30,7 +31,68 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     return receivers.value.filter(s=>(s.name+' '+s.country).toLowerCase().includes(q))
   })
   const list=computed(()=>tab.value==='sdr'?filtered.value:tab.value==='favorites'?favorites.value:tab.value==='history'?saved.value.filter(s=>s.played):tab.value==='catalog'?items.value:[])
-  const pins=computed(()=>open.value&&online.value?list.value.filter((s):s is Station&{point:Point}=>!!s.point):[])
+  const location=shallowRef<RadioLocation>()
+  let locating:AbortController|undefined
+  const finding=ref(false)
+  const storageKey='etherion.radio.points'
+  const personal=shallowRef(new Map<string,Point>())
+  const resolved=shallowRef(new Map<string,RadioLocation>())
+  try{
+    const entries=Object.entries(JSON.parse(localStorage.getItem(storageKey)||'{}'))
+    for(const [id,p] of entries)if(validPoint(p))personal.value.set(id,p)
+  }catch{ /* Local storage may be disabled. */ }
+  function stored(s:Station):RadioLocation|undefined{
+    if(hasCoordinates(s)&&!s.approximate)return
+    const point=personal.value.get(s.id)
+    return point?{point,height:145000,label:'Моя точка · сохранена в браузере'}:resolved.value.get(s.id)
+  }
+  function pinFor(s:Station){
+    const place=stored(s)
+    if(place&&!place.overview)return {...s,point:place.point,approximate:place.approximate,derived:true}
+    if(hasCoordinates(s))return s
+  }
+  function locate(s:Station){
+    locating?.abort()
+    const controller=locating=new AbortController()
+    const cached=stored(s)
+    location.value=cached
+    finding.value=!cached
+    if(cached){fly.value?.(cached.point,cached.height);return}
+    void locateRadio(s,controller.signal).then(place=>{
+      if(controller.signal.aborted)return
+      finding.value=false
+      location.value=place
+      if(!place)return
+      if(!hasCoordinates(s)&&!place.overview){
+        const next=new Map(resolved.value)
+        if(next.size>=500)next.delete(next.keys().next().value!)
+        next.set(s.id,place)
+        resolved.value=next
+      }
+      fly.value?.(place.point,place.height)
+    })
+  }
+  function setPoint(point?:Point){
+    const s=current.value
+    if(!s||s.sdr||hasCoordinates(s)||point&&!validPoint(point))return
+    const next=new Map(personal.value)
+    if(point)next.set(s.id,[...point])
+    else next.delete(s.id)
+    try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(next)))}
+    catch{notice.value='Не удалось сохранить координаты в браузере.';return}
+    personal.value=next
+    locate(s)
+  }
+  const pins=computed(()=>{
+    if(!open.value||!online.value)return []
+    const pins=list.value.map(pinFor).filter(p=>p!==undefined)
+    const station=current.value
+    if(station&&location.value&&!location.value.overview&&!pins.some(p=>p.id===station.id)){
+      const pin=pinFor(station)
+      if(pin)pins.push(pin)
+    }
+    return pins
+  })
   const analyser=shallowRef<AnalyserNode>()
   let context:AudioContext|undefined,session='',sequence=0,recorded=false
   let polling=0,timeout=0,alarmTimer=0,searching:AbortController|undefined
@@ -83,7 +145,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     try{
       const result=await request<{items:Station[],center:Point|null}>('search?'+params,'GET',cancel)
       if(cancel.aborted)return
-      items.value=result.items
+      items.value=q.geo==='1'?result.items.filter(hasCoordinates):result.items
       if(!items.value.length)notice.value='Подходящих потоков нет. Измените запрос.'
       const location=result.center||({JP:[138,37],US:[-97,38],RU:[70,58],UA:[31,49]} as Record<string,Point>)[filters.country]
       if(location)fly.value?.(location,result.center?220000:3000000)
@@ -140,6 +202,8 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   function disconnect(){
     endTuning()
+    locating?.abort()
+    finding.value=false
     ++sequence
     clearTimeout(startup)
     kiwi?.close()
@@ -183,6 +247,8 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   }
   async function play(s:Station,signal?:AbortSignal){
     if(!online.value)return false
+    // Map pins can contain a derived town centre. Always tune the original station.
+    if(s.derived)s=list.value.find(item=>item.id===s.id)??{...s,derived:false,approximate:false,point:null}
     if(s.sdr&&(!Number.isInteger(khz.value)||khz.value<s.sdr.low||khz.value>s.sdr.high)){
       sdrStatus.value='Для этого приёмника выберите '+s.sdr.low+'–'+s.sdr.high+' кГц.'
       return false
@@ -195,7 +261,7 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
     current.value=s
     const id=sequence
     status.value='Подключение…'
-    if(s.point)fly.value?.(s.point,145000)
+    locate(s)
     try{
       if(s.sdr){
         if(!context||!analyser.value)throw Error()
@@ -296,6 +362,6 @@ export function useRadioPlayer(online:Ref<boolean>,duck:Ref<boolean>){
   watch(online,v=>{if(!v){searching?.abort();directory?.abort();stop();alarm('');open.value=false}})
   onBeforeUnmount(()=>{searching?.abort();directory?.abort();stop();alarm('');void context?.close()})
   return reactive({khz,sdrQuery,sdrStatus,weather,open,tab,items,filters,loading,search,show,library,favorite,favorites,saved,list,pins,labels,
-    current,notice,track,logo,playing:computed(()=>playing.value||weather.active),status,noise,volume,analyser,play,step,stop,sleep,stopAt,alarm,alarmAt,alarmStation,command,fly,unlock})
+    current,location,finding,personal,setPoint,pinFor,notice,track,logo,playing:computed(()=>playing.value||weather.active),status,noise,volume,analyser,play,step,stop,sleep,stopAt,alarm,alarmAt,alarmStation,command,fly,unlock})
 }
 export type RadioPlayer=ReturnType<typeof useRadioPlayer>

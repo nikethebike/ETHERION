@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import {ref,computed} from 'vue'
 import {Radio,Star,SkipBack,SkipForward,Square,Play,X} from '@lucide/vue'
+import type {Point} from './orbit'
+import {hasCoordinates} from './radioLocation'
 import type {RadioPlayer,Station} from './useRadioPlayer'
 import OrbitRadioSpectrum from './OrbitRadioSpectrum.vue'
 import RadioTranscript from './RadioTranscript.vue'
-const props=defineProps<{r:RadioPlayer}>()
+const props=defineProps<{r:RadioPlayer,center:Point}>()
 const emit=defineEmits<{open:[]}>()
 const tabs={catalog:'Поиск',favorites:'★',history:'История',sdr:'SDR',weather:'Погода'}
+const onlyGeo=ref(false)
 const time=ref('07:00'),favoriteId=ref('')
 const genres=computed(()=>[...new Set(props.r.favorites.flatMap(f=>f.tags.split(',').map(t=>t.trim()).filter(Boolean)))].slice(0,8))
 const local=(s:Station)=>[s.country,s.region].filter(Boolean).join(' · ')
@@ -33,6 +36,14 @@ const catalogs=[
           <button v-if="!active.sdr" :aria-pressed="r.favorite(active)" aria-label="В избранное" @click="r.library(r.favorite(active)?'remove':'add',active)"><Star :fill="r.favorite(active)?'currentColor':'none'"/></button>
         </div>
         <small role="status">{{r.status}} · {{active.sdr?'SDR':'интернет-поток'}}</small>
+        <small class="radio-location">{{r.finding?'Ищу координаты…':r.location?.label||'Координаты станции не указаны'}}</small>
+        <button v-if="r.location" @click="r.fly?.(r.location.point,r.location.height)">Вернуться к {{r.location.overview?'стране':'точке на карте'}}</button>
+        <details v-if="!active.sdr&&!hasCoordinates(active)" :key="active.id">
+          <summary>Моя точка на карте</summary>
+          <small>Наведите центр карты на нужное место. Точка сохранится в этом браузере для выбранной станции.</small>
+          <button @click="r.setPoint(center)">Сохранить · {{center[1].toFixed(4)}}° / {{center[0].toFixed(4)}}°</button>
+          <button v-if="r.personal.has(active.id)" @click="r.setPoint()">Удалить мою точку</button>
+        </details>
         <div v-if="r.track">{{r.track}}</div>
         <OrbitRadioSpectrum v-if="r.playing&&r.analyser" :node="r.analyser"/>
         <div class="flex">
@@ -97,13 +108,14 @@ const catalogs=[
         </details>
       </template>
       <template v-else>
-        <form v-if="r.tab==='catalog'" @submit.prevent="r.search({...r.filters})">
+        <form v-if="r.tab==='catalog'" @submit.prevent="r.search({...r.filters,geo:onlyGeo?'1':''})">
           <input v-model="r.filters.name" placeholder="Название станции" maxlength="90" aria-label="Название станции"/>
           <div class="flex">
             <input v-model="r.filters.city" placeholder="Город" aria-label="Город радио" maxlength="70"/>
             <input :value="r.filters.country" @input="r.filters.country=($event.target as HTMLInputElement).value.toUpperCase()" placeholder="RU, UA, JP" aria-label="Код страны" maxlength="2" pattern="[A-Za-z]{2}"/>
             <input v-model="r.filters.genre" placeholder="Жанр" aria-label="Жанр" maxlength="60"/>
           </div>
+          <label><input type="checkbox" v-model="onlyGeo"/> Только с координатами</label>
           <div class="flex"><button type="submit" class="primary">Найти</button><button type="button" @click="r.search({geo:'1'})">На глобусе</button></div>
           <div v-if="genres.length"><small>По жанрам избранного</small><button v-for="g in genres" :key="g" type="button" @click="r.search({genre:g})">{{g}}</button></div>
         </form>
@@ -118,7 +130,7 @@ const catalogs=[
         <button v-if="r.tab==='history'&&r.list.length" @click="r.library('clear')">Очистить историю</button>
         <div class="results">
           <button v-for="s in r.list" :key="s.id" :aria-pressed="active?.id===s.id" @click="r.play(s)">
-            {{s.point?'◉ ':''}}{{s.name}}<small>{{local(s)}} · {{quality(s)}}</small>
+            {{r.pinFor(s)?.approximate?'≈ ':r.pinFor(s)?'◉ ':''}}{{s.name}}<small>{{local(s)}} · {{quality(s)}}</small>
             <small v-if="r.tab==='history'&&s.played">{{new Date(s.played).toLocaleString('ru')}}</small>
           </button>
         </div>

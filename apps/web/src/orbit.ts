@@ -15,6 +15,9 @@ export interface Target {
   layer:Layer
   point:Point
   description?:string
+  area?:number
+  placeKind?:'city'|'country'
+  iso?:string
   identity?:Fields
   metadata?:Fields
   telemetry?:Fields
@@ -31,14 +34,9 @@ export interface Target {
   search?:string
   family?:string
 }
-export const cities:Target[] = [
-  ['Москва',37.62,55.75],['Санкт-Петербург',30.32,59.94],['Казань',49.12,55.79],
-  ['Екатеринбург',60.6,56.84],['Новосибирск',82.92,55.03],['Владивосток',131.88,43.12],
-  ['Лондон',-.13,51.51],['Париж',2.35,48.86],['Нью-Йорк',-74,40.71],
-  ['Лос-Анджелес',-118.24,34.05],['Токио',139.69,35.68],['Пекин',116.4,39.9],
-  ['Дубай',55.27,25.2],['Сидней',151.21,-33.87],['Кейптаун',18.42,-33.93],
-  ['Рио-де-Жанейро',-43.17,-22.91],['Сингапур',103.82,1.35]
-].map(([name,x,y])=>({name:String(name),id:String(name),layer:'city',point:[+x,+y],description:'Город'}))
+import landmarks from './orbitLandmarks.json' with {type:'json'}
+import {placeTarget} from './orbitPlaces'
+export const cities:Target[]=landmarks.map(row=>({...placeTarget(row),name:row.name}))
 
 export function locate(sat:SatRec, time:number) {
   const date=new Date(time)

@@ -53,10 +53,39 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as archive:
             archive.writestr("events", "\n".join("\t".join(fields[:-1]+[link]) for link in
-                             ("https://example.org/article", "https://example.org/article", "javascript:void(0)")))
-        feature, = news(data.getvalue())["features"]
+                             ("https://example.org/article", "https://example.org/article", "https://example.org/no-title", "javascript:void(0)")))
+        gkg = io.BytesIO()
+        record = [""] * 27
+        record[4] = "https://example.org/article"
+        record[26] = "<PAGE_TITLE>Science &amp; arts &#8212; London</PAGE_TITLE>"
+        with zipfile.ZipFile(gkg, "w") as archive:
+            archive.writestr("gkg", "\t".join(record))
+        feature, = news(data.getvalue(), gkg.getvalue())["features"]
+        article, = feature["properties"]["links"]
+        self.assertEqual(article["title"], "Science & arts — London")
+        self.assertEqual(article["publisher"], "example.org")
         self.assertEqual(feature["geometry"]["coordinates"], (-0.1, 51.5))
         self.assertEqual(feature["properties"]["count"], 1)
+
+    async def test_news_retries_only_missing_archive_in_same_batch(self):
+        from services.voice.src import orbit_network as net
+        batch = net.GDELT + "20261229174500"
+        events, gkg = batch + ".export.CSV.zip", batch + ".gkg.csv.zip"
+        calls = []
+
+        async def sample(session, url, **kwargs):
+            calls.append(url)
+            if url == net.GDELT + "lastupdate.txt":
+                return events.encode()
+            if url == gkg and calls.count(gkg) == 1:
+                raise TimeoutError
+            return url.encode()
+
+        with patch.object(net, "fetch", sample), patch.object(net, "news") as parse:
+            await net.feed(None, "news")
+            parse.assert_called_once_with(events.encode(), gkg.encode())
+        self.assertEqual(calls.count(events), 1)
+        self.assertEqual(calls.count(gkg), 2)
 
     async def test_radar(self):
         from services.voice.src import orbit_network as net

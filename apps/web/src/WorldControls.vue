@@ -7,6 +7,7 @@ const props=defineProps<{world:World,live:boolean}>()
 const emit=defineEmits<{fly:[p:Point,h:number]}>()
 const descriptions={
   nuclear:'GEM · 08.2026 / IAEA PRIS · по странам',
+  hydro:'Росгидромет / УкрГМЦ · каждые 30 мин',
   masts:'© OpenStreetMap · радиус 10 км',
   rail:'OpenRailwayMap · приблизьте карту',
   trains:'Бостон · MassDOT / MBTA · каждые 30 с',
@@ -27,10 +28,31 @@ function total(k:Layer){return props.world.rows.filter(r=>r.kind===k).length}
     <strong><MapPinned :size="16"/>МИР НА КАРТЕ</strong>
     <div v-for="k in keys" :key="k">
       <label><i :style="{background:groups[k][1]}"/>{{groups[k][0]}}<b v-if="total(k)">{{total(k)}}</b>
-        <input v-model="world.enabled[k]" type="checkbox" :disabled="k==='trains'&&!live" :aria-label="groups[k][0]"/>
+        <input v-model="world.enabled[k]" type="checkbox" :disabled="(k==='trains'||k==='hydro')&&!live" :aria-label="groups[k][0]"/>
       </label>
       <small>{{descriptions[k]}}</small>
       <small v-if="k==='nuclear'||k==='trains'" role="status">{{world.status[k]}}</small>
+      <template v-if="k==='hydro'">
+        <small v-if="!live">Для сводок выберите «Сейчас»</small>
+        <template v-else-if="world.enabled.hydro">
+          <small role="status">{{world.hydro.status}}</small>
+          <a v-for="r in world.hydro.bulletin?.reports" :key="r.source" :href="r.url" target="_blank" rel="noopener noreferrer">
+            {{r.source}} ↗ · {{r.error?'Недоступно':(r.date||'Без даты')+' · '+r.rows.length}}
+          </a>
+          <label>Только заторы и зажоры<input type="checkbox" v-model="world.hydro.iceOnly"/></label>
+          <small>Голубой — наблюдение, оранжевый — прогноз. Метки указывают пост или населённый пункт. Сверяйте сведения с первоисточником.</small>
+          <button v-for="p in world.hydro.results.pins" :key="p.id" @click="pick(p)" class="report">
+            {{p.name}}<small :style="{color:p.color}">{{p.label}}</small>
+          </button>
+          <details v-if="world.hydro.results.unmapped.length">
+            <summary>Без координат · {{world.hydro.results.unmapped.length}}</summary>
+            <a v-for="(row,i) in world.hydro.results.unmapped" :key="i" :href="row.url" target="_blank" rel="noopener noreferrer">
+              {{row.name}} · {{row.source}} ↗<small>{{row.text}}</small>
+            </a>
+          </details>
+          <small v-if="world.hydro.bulletin&&!world.hydro.results.pins.length&&!world.hydro.results.unmapped.length">В доступных сводках совпадений не найдено</small>
+        </template>
+      </template>
       <template v-if="k==='masts'">
         <small>При включении Overpass получит центр карты.</small>
         <template v-if="world.enabled.masts">
@@ -77,4 +99,7 @@ button{margin-top:5px}
 small{display:block;color:var(--muted);font:10px/1.5 var(--mono);overflow-wrap:anywhere}
 .list{max-height:210px;overflow:auto;scrollbar-width:thin}
 .list button{width:100%;overflow-wrap:anywhere;background:none;border:none;border-bottom:1px solid var(--line)}
+.report{width:100%;display:block}
+.world a,summary{display:block;color:#9bd6ff;font:11px/1.5 var(--mono);padding:5px 0;cursor:pointer}
+.world a:hover,summary:hover{color:var(--accent)}
 </style>

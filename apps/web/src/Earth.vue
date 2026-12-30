@@ -2,6 +2,7 @@
 import {onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import type {Viewer,ImageryLayer,Entity} from 'cesium'
 import {locate,type Target,type Point,type Fixed} from './orbit'
+import {symbolUrl,targetSymbol} from './mapSymbols'
 import {stationController} from './station'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import type {StarFrame} from './useStarlink'
@@ -36,7 +37,7 @@ import {atlasLayers,type Weather,type Front} from './atlasLayers'
 const props=defineProps<{
   radios:(RadioStation&{point:Point})[],stationId?:string,radioLabels:boolean,radioTrack:string,radioPlaying:boolean
   mode:Mode,language:Language,archive:boolean
-  frost?:{route:FrostRoute,frame:FrostFrame}
+  frost?:{route:FrostRoute,frame:FrostFrame,tv:boolean}
   surface?:SurfaceFrame
   world?:World
   net?:Connectivity
@@ -49,6 +50,7 @@ const props=defineProps<{
   paused:boolean, online:boolean, clouds:boolean, targets:Target[], selected:string, trail:{fixed:Fixed}[], colors:Record<string,string>, following:boolean
 }>()
 const emit=defineEmits<{
+  location:[point:Point,height:number]
   tune:[station:RadioStation]
   road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
   surfaceFly:[point:Point,height:number]
@@ -108,7 +110,7 @@ function settle(){
     return
   }
   // Cesium still updates entities on every tick in requestRenderMode.
-  viewer.targetFrameRate=station?.active||Math.abs(props.rate)>1?30:loading.value?12:6
+  viewer.targetFrameRate=station?.active||props.frost?.tv||Math.abs(props.rate)>1?30:loading.value?12:6
   if(loading.value)idleTimer=window.setTimeout(settle,750)
 }
 function visibilityChanged(){
@@ -186,7 +188,61 @@ function stopTravel() {
   cancelAnimationFrame(travel)
   travel=0
 }
+const sleighActive=ref(false)
+const sleighClose=ref(false)
+let removeCamera:(()=>void)|undefined
+function releaseSleigh(){
+  if(!sleighActive.value||!viewer)return
+  removeCamera?.()
+  removeCamera=undefined
+  sleighActive.value=sleighClose.value=false
+  viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY)
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance=350
+  viewer.scene.requestRender()
+}
+function sleighView(){
+  if(!viewer||!props.frost)return
+  releaseSleigh()
+  stopTravel()
+  station?.stop()
+  const v=viewer,C=Cesium.Cartesian3
+  v.camera.cancelFlight()
+  if(arrival){arrival='';emit('destination','')}
+  interactive()
+  v.scene.screenSpaceCameraController.minimumZoomDistance=8
+  sleighActive.value=true
+  const cameraStart=performance.now()
+  let first=true
+  const update=()=>{
+    if(!props.frost)return
+    const f=props.frost.frame
+    const pos=C.fromDegrees(...f.point,f.height)
+    const frame=Cesium.Transforms.headingPitchRollToFixedFrame(pos,
+      new Cesium.HeadingPitchRoll(Cesium.Math.toRadians(f.bearing-90),0,0))
+    let offset=C.clone(v.camera.position)
+    if(first||props.frost.tv){
+      const t=props.frost.tv&&!reduced.matches?(performance.now()-cameraStart)/1000:0
+      const angle=props.frost.tv ? .45+t*.19 : .25
+      const range=props.frost.tv?21+4*Math.sin(t*.38):19
+      offset=new C(range*Math.cos(angle),range*Math.sin(angle),7+3*Math.sin(t*.28))
+      first=false
+    }
+    sleighClose.value=C.magnitude(offset)<150
+    v.camera.lookAtTransform(frame,offset)
+    if(props.frost.tv&&!reduced.matches)v.scene.requestRender()
+  }
+  update()
+  removeCamera=v.scene.preUpdate.addEventListener(update)
+  v.scene.requestRender()
+}
+watch(()=>!!props.frost,on=>{
+  if(!on&&sleighActive.value){
+    releaseSleigh()
+    home()
+  }
+})
 function go(id:string,finish?:Arrival) {
+  releaseSleigh()
   if(!viewer) return finish?.(false)
   station?.stop()
   if(!id||id==='earth_daymap') return move(overview,homeHeight,1.3,false,finish)
@@ -231,6 +287,7 @@ function go(id:string,finish?:Arrival) {
 }
 function move(point:Point,height:number,duration:number,tilt=false,finish?:Arrival,heading=0) {
   if(!viewer) return
+  releaseSleigh()
   station?.stop()
   if(arrival) {
     stopTravel()
@@ -265,6 +322,7 @@ function move(point:Point,height:number,duration:number,tilt=false,finish?:Arriv
 function focus(t:Target,track=false,localModel=false) {
   if(!viewer || (track && flight)) return
   if(t.sat) {
+    releaseSleigh()
     stopTravel()
     viewer.camera.cancelFlight()
     arrival=''
@@ -281,7 +339,7 @@ function scale(factor:number) {
   interactive()
   if(!viewer) return
   const camera=viewer.camera
-  const distance=arrival||station?.active?Cesium.Cartesian3.magnitude(camera.position):camera.positionCartographic.height
+  const distance=arrival||station?.active||sleighActive.value?Cesium.Cartesian3.magnitude(camera.position):camera.positionCartographic.height
   const limits=viewer.scene.screenSpaceCameraController
   const next=Cesium.Math.clamp(distance/factor,limits.minimumZoomDistance,limits.maximumZoomDistance)
   camera.zoomIn(distance-next)
@@ -293,7 +351,7 @@ function belt() {
   const latitude=Cesium.Math.clamp(40/aspect,14,32)
   move([29,latitude],Math.min(146000000,Math.max(106000000,aspect*55000000)),1.6)
 }
-defineExpose({cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,
+defineExpose({sleighView,cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,
   fly:(p:Point,h:number,bearing=0)=>move(p,h,1.6,false,undefined,Cesium.Math.toRadians(bearing))})
 
 // Avoid waiting for elevation tiles while looking down from orbit.
@@ -367,7 +425,7 @@ function updateWake(t:Target) {
     width:3,material:Cesium.Color.AQUA.withAlpha(.85)
   }})
 }
-let swarm:import('cesium').PointPrimitiveCollection|undefined
+let swarm:import('cesium').BillboardCollection|undefined
 function syncSwarm(){
   if(!viewer)return
   const frame=props.constellation
@@ -375,17 +433,18 @@ function syncSwarm(){
     if(swarm)viewer.scene.primitives.remove(swarm)
     swarm=undefined
   }else{
-    if(!swarm)swarm=viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection())
+    if(!swarm)swarm=viewer.scene.primitives.add(new Cesium.BillboardCollection({scene:viewer.scene}))
     const points=swarm!
     if(points.length!==frame.items.length)points.removeAll()
-    const color=Cesium.Color.fromCssColorString('#8cc7f9')
+    const image=symbolUrl('starlink','#8cc7f9')
+    const scaleByDistance=new Cesium.NearFarScalar(500000,1,16000000,.32)
     const p=new Cesium.Cartesian3()
     for(let i=0;i<frame.items.length;i++){
       const id=frame.items[i].id
-      const dot=i<points.length?points.get(i):points.add({id,color,pixelSize:3})
+      const dot=i<points.length?points.get(i):points.add({id,image,position:p,width:24,height:24,scaleByDistance})
       dot.id=id
       Cesium.Cartesian3.fromElements(frame.points[i*3],frame.points[i*3+1],frame.points[i*3+2],p)
-      dot.show=!!(p.x||p.y||p.z)
+      dot.show=id!==props.selected&&!!(p.x||p.y||p.z)
       dot.position=p
     }
     points.show=!distant.value
@@ -425,7 +484,10 @@ function updateMarkers() {
       continue
     }
     const starlink=t.id.startsWith('l')&&t.layer==='space'
-    const color=Cesium.Color.fromCssColorString(starlink?'#8cc7f9':props.colors[t.layer])
+    const color=starlink?'#8cc7f9':props.colors[t.layer]
+    const size=active?36:t.name.startsWith('МКС')?32:26
+    const scale=t.layer==='geo'?new Cesium.NearFarScalar(3000000,1,40000000,.62):
+      new Cesium.NearFarScalar(1400000,1,22000000,t.name.startsWith('МКС') ? .9:.7)
     const visibility=new Cesium.DistanceDisplayCondition(
       active && t.sat && props.following ? 3000000 : 0,
       t.layer==='geo'||t.altitude!=null?Infinity:59000000)
@@ -437,9 +499,9 @@ function updateMarkers() {
       orientation:rotation,
       model:vehicle?{uri:'/assets/space/'+t.model+'.glb',minimumPixelSize:92,maximumScale:45,
         lightColor:new Cesium.Color(3,3,3),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,80000)}:undefined,
-      point:{pixelSize:active?15:starlink?4:t.layer==='city'||t.layer==='geo'?5:9,color,
+      billboard:{image:symbolUrl(targetSymbol(t),color,active),width:size,height:size,
+        scaleByDistance:active?undefined:scale,
         heightReference:t.layer==='city'?Cesium.HeightReference.CLAMP_TO_GROUND:Cesium.HeightReference.NONE,
-        outlineWidth:active?3:1,outlineColor:active?Cesium.Color.WHITE:Cesium.Color.BLACK,
         disableDepthTestDistance:t.sat?0:100000,
         distanceDisplayCondition:vehicle?new Cesium.DistanceDisplayCondition(80000,59000000):visibility},
       label:active||t.name.startsWith('МКС')?{
@@ -487,6 +549,7 @@ watch(()=>props.trail,orbitLine)
 watch([()=>props.selected,()=>props.following],([id,following],[previous])=>{
   if(!id||!following)station?.stop()
   if(id!==previous){
+    if(swarm)syncSwarm()
     wake.length=0
     viewer?.entities.removeById('ship-track')
   }
@@ -580,13 +643,22 @@ function setup() {
     v.screenSpaceEventHandler.setInputAction((e:{position:import('cesium').Cartesian2})=>{
       const object=scene.pick(e.position)?.id
       const id=typeof object==='string'?object:object?.id
+      if(id==='frost-sleigh'&&!sleighClose.value)return sleighView()
       if(!id && (!scene.globe.show||!v.camera.pickEllipsoid(e.position))) {
         const picked=stars.value?.pickAt(e.position.x,e.position.y)
         if(picked) return go(picked)
       }
       if(swarm&&typeof id==='string'&&/^l\d+$/.test(id))return emit('star',id)
       const t=props.targets.find(item=>item.id===id)
-      if(t) emit('select',t)
+      if(t)emit('select',t)
+      else if(!id&&!distant.value&&!sleighActive.value&&!station?.active){
+        const ray=v.camera.getPickRay(e.position)
+        const hit=(ray&&scene.globe.pick(ray,scene))||v.camera.pickEllipsoid(e.position)
+        if(hit){
+          const pos=Cesium.Cartographic.fromCartesian(hit)
+          emit('location',[Cesium.Math.toDegrees(pos.longitude),Cesium.Math.toDegrees(pos.latitude)],v.camera.positionCartographic.height)
+        }
+      }
     },Cesium.ScreenSpaceEventType.LEFT_CLICK)
     v.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
       url:root+'Assets/Textures/NaturalEarthII/{z}/{x}/{reverseY}.jpg',
@@ -621,6 +693,7 @@ onBeforeUnmount(()=>{
   document.removeEventListener('visibilitychange',visibilityChanged)
   clearTimeout(idleTimer)
   atlas?.reset()
+  releaseSleigh()
   station?.destroy()
   stopTravel()
   disposed=true
@@ -631,8 +704,8 @@ onBeforeUnmount(()=>{
 </script>
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
-  <div class="earth" ref="host" @wheel="interactive();stopTravel()" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
-  <FrostJourneyScene v-if="mountedViewer&&frost&&!distant" :viewer="mountedViewer" :route="frost.route" :frame="frost.frame"/>
+  <div class="earth" ref="host" @wheel="interactive();stopTravel();if(frost?.tv)emit('manual')" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <FrostJourneyScene v-if="mountedViewer&&frost&&!distant" :viewer="mountedViewer" :route="frost.route" :frame="frost.frame" :close="sleighClose"/>
   <OrbitArchive v-if="mountedViewer&&archive&&!distant" :viewer="mountedViewer" v-model="report"/>
   <WeatherScene v-if="mountedViewer&&online" :viewer="mountedViewer" :frame="frame" :visible="!distant&&!googleVisible"
     @state="(key,value)=>emit('weatherState',key,value)"/>
