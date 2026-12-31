@@ -67,6 +67,10 @@ async function compareEarth(query:ArchiveQuery,signal:AbortSignal){
 }
 import {languages,modes,type Mode,type Language} from './orbitMaps'
 import {archive} from './orbitArchive'
+import IonControls from './IonControls.vue'
+import {usesGoogle,type IonSettings} from './ionLayers'
+const ion=ref<IonSettings>({image:0,model:0,terrain:false})
+const ionStatus=ref('')
 const mapMode=ref<Mode>('satellite')
 const language=ref<Language>('ru')
 const showArchive=ref(false)
@@ -111,6 +115,10 @@ function setVisual(preset:VisualPreset){
 function visualKey(event:KeyboardEvent){
   if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.isComposing)return
   if(event.target instanceof HTMLElement&&(event.target.isContentEditable||event.target.closest('input,textarea,select')))return
+  if(onboard.value&&event.code==='KeyH'){
+    showHud.value=!showHud.value
+    return
+  }
   const preset=visualKeys[Number(event.key)-1]
   if(!/^[1-6]$/.test(event.key)||!preset)return
   event.preventDefault()
@@ -184,6 +192,7 @@ watch(catalog,()=>scroll.value?.scrollTo(0,0))
 const localModel=ref(false)
 const onboard=ref<import('./station').SatelliteView>()
 const lensZoom=ref(1)
+const showHud=ref(true)
 function closeSatelliteView(){
   if(!onboard.value)return false
   setSatelliteView()
@@ -192,6 +201,7 @@ function closeSatelliteView(){
 function setSatelliteView(mode?:import('./station').SatelliteView){
   const t=current.value
   if(!t?.sat||!earth.value)return
+  if(mode&&!onboard.value)showHud.value=true
   following.value=true
   earth.value.focus(t,false,localModel.value,mode)
 }
@@ -411,8 +421,23 @@ watch(query,q=>{catalog.value=!!q.trim();scroll.value?.scrollTo(0,0)})
 const following=ref(false)
 const clouds=ref(true)
 const lights=ref(true)
-const {googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
-  conditions,meteoStatus,forecast,frontStatus,marine,seaStatus,stopSea,clearWeather,clearFronts}=useAtlas(online,center,query)
+const {setLandmarks,googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
+  conditions,meteoStatus,forecast,frontStatus,marine,seaStatus,stopSea,clearWeather,clearFronts}=useAtlas(online,center,query,computed(()=>online.value&&!fallback.value&&usesGoogle(ion.value)),
+    text=>earth.value?.googleSearch(text)??Promise.resolve([]))
+function switchMap(mode:Mode){
+  if(ion.value.image)ion.value={...ion.value,image:0}
+  mapMode.value=mode
+}
+watch(ion,(settings,old)=>{
+  if(settings.image!==old.image||settings.model!==old.model){
+    if(settings.image||settings.model===2275207)mapMode.value='satellite'
+    googleKey.value=''
+  }
+})
+watch(mapMode,mode=>{
+  if(mode!=='satellite')ion.value={...ion.value,image:0,model:ion.value.model===2275207?0:ion.value.model}
+})
+const ionMessage=computed(()=>[ionStatus.value,ion.value.model?googleStatus.value:''].filter(Boolean).join(' · '))
 const visibleWeather=computed(()=>live.value?weather.value:[])
 const visibleFronts=computed(()=>live.value?fronts.value:[])
 function fly(p:Point,h:number){
@@ -566,6 +591,49 @@ function showGroup(name:string){
   if(ready.value)view()
   else if(!fallback.value)pendingView=view
 }
+async function showLandmark(name:string,signal:AbortSignal){
+  visualOpen.value=false
+  cams.reset()
+  closeSky()
+  following.value=false
+  catalog.value=true
+  collapsed.value=false
+  query.value=''
+  await nextTick()
+  signal.throwIfAborted()
+  if(!ready.value&&!fallback.value)await new Promise<void>(resolve=>{
+    const stop=watch([ready,fallback],done)
+    const timer=setTimeout(done,15000)
+    function done(){stop();clearTimeout(timer);signal.removeEventListener('abort',done);resolve()}
+    signal.addEventListener('abort',done,{once:true})
+  })
+  signal.throwIfAborted()
+  if(!ready.value||fallback.value||!earth.value)return 'Для подлёта нужна доступная 3D-сцена Орбиты.'
+  // АСК-1, ул. Академика Королёва, 12. Distinct from the TV tower and the estate.
+  const local=/^(?:в москве |москва )?(?:телецентр[уа]? останкино|останкинск(?:ий|ому) телецентр[уа]?|останкино телецентр)(?: аск[- ]?1)?(?: в москве| москва)?$/.test(name)
+  let results:Target[]
+  if(local)results=[{id:'poi-ostankino-ask1',name:'Телецентр «Останкино» · АСК-1',layer:'city',
+    point:[37.606281,55.822884],elevation:160,description:'Москва · улица Академика Королёва, 12'}]
+  else{
+    if(!online.value)return 'Включите поиск в интернете для поиска здания по названию или адресу.'
+    try{results=await earth.value.googleSearch(name)}
+    catch{signal.throwIfAborted();return 'Поиск по адресу недоступен. Проверьте сеть и доступ к геокодеру Cesium ion.'}
+    signal.throwIfAborted()
+    if(!online.value||query.value)return 'Поиск места прерван.'
+  }
+  if(!results.length)return 'Место не найдено. Уточните город и адрес.'
+  if(online.value&&(local||!ion.value.model&&!googleKey.value)){
+    googleKey.value=''
+    ion.value={...ion.value,model:local&&ion.value.model===2521176?2521176:96188}
+  }
+  query.value=name
+  await nextTick()
+  signal.throwIfAborted()
+  setLandmarks(results,local?'Останкино · Москва':'Google Maps · '+results.length)
+  if(results.length>1)return 'Нашёл несколько мест. Выберите нужное справа.'
+  focus(places.value[0])
+  return 'Подлетаю к объекту. '+results[0].name+'.'+(online.value?'':' Сеть выключена, здания не загружены.')
+}
 async function showCity(name:string,signal:AbortSignal){
   visualOpen.value=false
   cams.reset()
@@ -692,7 +760,7 @@ const targets=computed<Target[]>(()=>observing.value?
 const current=computed(()=>targets.value.find(t=>t.id===selected.value))
 const {object,loading:looking,partial,refresh,missingPhoto}=useOrbitRegistry(current,online,now)
 function selectedBrief(){return object.value?objectBrief(object.value):undefined}
-defineExpose({closeSatelliteView,openLocation,openVisual,setVisual,environmentCommand,frostCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
+defineExpose({closeSatelliteView,openLocation,openVisual,setVisual,environmentCommand,frostCommand,airCommand,radioPanel,compareEarth,closeArchive,surfaceCommand,cameraCommand,showLandmark,showCity,showGroup,observe,awaitingCity,closeSky,observation,sceneCommand,go,far,selectedBrief})
 const normalized=normalizeName
 const starMatches=computed(()=>{
   if(!showStar.value||!starFrame.value||observing.value)return []
@@ -742,7 +810,7 @@ function focus(t:Target,useLocal=false) {
   if(!ready.value&&!fallback.value){pendingView=()=>focus(t,useLocal);return}
   if(t.id.startsWith('l')&&!t.sat)return pickStar(t.id)
   cancelLocation()
-  if(t.placeKind)pickedPlace.value=t
+  if(t.placeKind||t.landmark)pickedPlace.value=t
   if(t.layer==='city'&&t.placeKind!=='country')lastCity=t
   localModel.value=useLocal
   collapsed.value=false
@@ -778,7 +846,7 @@ function countryBoundaries(){
   })
 }
 async function pickLocation(point:Point,height:number){
-  if(observing.value||cams.projected||archiveCenter.value||far.value)return
+  if(observing.value||cams.projected||archiveCenter.value||far.value||online.value&&usesGoogle(ion.value))return
   cancelLocation()
   const {signal}=locationRequest=new AbortController()
   let target:Target|undefined
@@ -911,7 +979,7 @@ function move(e:PointerEvent) {
         </filter>
       </defs></svg>
       <div class="stamp">М.А.Р.К &nbsp; / &nbsp; ОРБИТА<br>{{clock(now)}} UTC<br v-if="visualPreset!=='normal'||visualContrast!==100"/><span v-if="visualPreset!=='normal'||visualContrast!==100" class="style-status">{{visualPresets[visualPreset].name}} · цвета условные</span><br v-if="frost.enabled"/><span v-if="frost.enabled" style="color:var(--accent)">НОВОГОДНЯЯ СИМУЛЯЦИЯ</span></div>
-      <Earth v-if="!fallback" ref="earth" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
+      <Earth v-if="!fallback" ref="earth" :ion="ion" @ion-status="ionStatus=$event" :hud-target="onboard&&showHud?current:undefined" :lens-zoom="lensZoom" :constellation="showStar&&!observing?starFrame:undefined" @star="pickStar" :online="online" :clouds="clouds" :targets="targets" :selected="selected"
         :frost="frost.enabled?{route:frost.route,frame:frost.frame,tv:frost.tv}:undefined"
         :surface="surface.count&&!cams.projected&&cams.opened.length<2?surface.frame:undefined" @surface-fly="fly"
         :world="!cams.projected&&cams.opened.length<2&&!observing?world:undefined"
@@ -975,15 +1043,28 @@ function move(e:PointerEvent) {
         <div>
           <button :aria-pressed="onboard==='forward'" @click="setSatelliteView('forward')">По курсу</button>
           <button :aria-pressed="onboard==='down'" @click="setSatelliteView('down')">Вниз</button>
+          <button :aria-pressed="showHud" title="Телеметрия и сетка · H" @click="showHud=!showHud">HUD</button>
           <button title="Вернуться к спутнику · Esc" @click="setSatelliteView()">Выйти</button>
         </div>
       </div>
+      <details v-if="onboard" class="flight-help">
+        <summary>Управление</summary>
+        <p>Левая кнопка или стрелки — осмотр</p>
+        <p>Правая кнопка — сдвиг</p>
+        <p>W / S — вперёд и назад</p>
+        <p>A / D — влево и вправо</p>
+        <p>R / F — вверх и вниз</p>
+        <p>Q / E — крен</p>
+        <p>Колесо или щипок — масштаб</p>
+        <p>0 или двойной клик — сброс</p>
+      </details>
       <div class="controls">
+        <button v-if="onboard" title="Сбросить положение, поворот и увеличение · 0" @click="earth?.resetCamera()">Сброс</button>
         <button @click="scale(.67)" aria-label="Отдалить">−</button>
         <button @click="zoom=1; following=false;frost.tv=false;earth?.home()" title="Весь глобус">{{onboard||far?'Земля':zoom.toFixed(1)+'×'}}</button>
         <button @click="scale(1.5)" aria-label="Приблизить">+</button>
       </div>
-      <div class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
+      <div v-if="!onboard||!showHud" class="position">{{far?(label||'Космос')+' · условный масштаб':coords(center)}} {{live?'':' · '+utc.slice(0,10)+' UTC'}}</div>
     </div>
     <OrbitCameraGrid v-if="cams.opened.length" :cams="cams" :now="now" :live="live"/>
     <div class="voice-dock"><slot :location-label="far?(label||'Космос'):coords(center)" :visual-label="visualPresets[visualPreset].name"/></div>
@@ -1003,9 +1084,11 @@ function move(e:PointerEvent) {
         <button :aria-pressed="visualOpen" @click="visualOpen=true">Visual</button>
       </div>
       <div v-show="visualOpen" class="scroll">
-        <OrbitVisualPanel v-model:preset="visualPreset" v-model:map-mode="mapMode" v-model:language="language"
+        <OrbitVisualPanel v-model:preset="visualPreset" :map-mode="mapMode" @update:map-mode="switchMap" :ion-image="ion.image" v-model:language="language"
           v-model:clouds="clouds" v-model:lights="lights" v-model:scope="visualScope" v-model:contrast="visualContrast"
-          :online="online" :fallback="fallback" :cloud-disabled="!!weatherFrame.observing"/>
+          :online="online" :fallback="fallback" :cloud-disabled="!!weatherFrame.observing">
+          <IonControls v-if="online&&!fallback" v-model="ion" :status="ionMessage"/>
+        </OrbitVisualPanel>
       </div>
       <div v-show="!visualOpen" class="data-panel">
       <div v-if="observing" class="sky-head">
@@ -1101,8 +1184,9 @@ function move(e:PointerEvent) {
         <div v-if="!fallback" class="group cartography">
           <h3><MapPin/>Карта и подписи</h3>
           <template v-if="online">
+            <IonControls v-model="ion" :status="ionMessage"/>
             <div class="choices" aria-label="Вид карты">
-              <button v-for="(title,key) in modes" :key="key" :aria-pressed="mapMode===key" @click="mapMode=key">{{title}}</button>
+              <button v-for="(title,key) in modes" :key="key" :aria-pressed="!ion.image&&mapMode===key" @click="switchMap(key)">{{title}}</button>
             </div>
             <template v-if="mapMode!=='satellite'">
               <div class="choices" aria-label="Язык подписей">
@@ -1110,7 +1194,7 @@ function move(e:PointerEvent) {
               </div>
               <small><i/> Спорные границы по данным OSM. Улицы и номера домов появляются при приближении.</small>
             </template>
-            <small v-else>Для подписей поверх снимков выберите «Гибрид».</small>
+            <small v-else-if="!ion.image">Для подписей поверх снимков выберите «Гибрид».</small>
           </template>
           <small v-else>Для карт OpenStreetMap включите интернет.</small>
           <button v-if="online" class="area" @click="openArchive">Архив снимков · До / После</button>
@@ -1164,7 +1248,7 @@ function move(e:PointerEvent) {
         <label><input type="checkbox" v-model="lights"/> Огни городов</label>
         <small>Освещение следует за часами UTC вверху панели.</small>
       </details>
-      <details class="atlas" v-if="online&&!fallback">
+      <details class="atlas" v-if="online&&!fallback&&!ion.model&&!ion.image">
         <summary><Building2/>Здания Google 3D Tiles</summary>
         <small>Сначала выберите город. Карта Google Maps использует ключ Map Tiles API из этой вкладки. Запросы могут тарифицироваться.</small>
         <input type="password" v-model="keyInput" autocomplete="off" placeholder="Ключ Map Tiles API" aria-label="Ключ Map Tiles API"/>
@@ -1251,6 +1335,9 @@ function move(e:PointerEvent) {
 .stamp{top:14px;color:var(--accent)}
 .style-status{font-size:10px;color:#ddd}
 .position,.controls{bottom:14px}
+.flight-help{position:absolute;bottom:58px;right:14px;background:#090909eb;border:1px solid #444;border-radius:4px;padding:7px 10px;font:600 11px var(--mono);z-index:3;max-height:70%;overflow:auto}
+.flight-help summary{cursor:pointer;color:var(--accent)}
+.flight-help p{margin:8px 0 0}
 .controls{right:14px;display:flex;gap:4px}
 .controls button{background:#101010ed;border:1px solid #444;padding:6px 11px}
 button[aria-pressed=true],.card b,.card button{color:var(--accent)}
@@ -1329,13 +1416,20 @@ small,.readout{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:0}
 .cosmos select{grid-column:span 2;color:var(--accent)}
 .card{background:#191919;border-left:2px solid var(--accent);padding:12px;margin:12px var(--gutter);overflow-wrap:anywhere;line-height:1.75}
 .card>button:first-child{float:right;padding:3px}
-.sat-view{position:absolute;z-index:2;left:50%;top:16px;transform:translateX(-50%);width:min(310px,95%);padding:10px 12px;border:1px solid #fff30080;border-radius:6px;background:#090909eb;text-align:center;font:700 12px var(--mono)}
+.sat-view{position:absolute;z-index:2;left:50%;top:16px;transform:translateX(-50%);width:min(346px,95%);padding:10px 12px;border:1px solid #fff30080;border-radius:6px;background:#090909eb;text-align:center;font:700 12px var(--mono)}
 .sat-view b{display:block;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sat-view small{display:block;margin:6px 0 9px;color:#ddd;letter-spacing:.06em}
 .sat-view div{display:flex;gap:5px}
-.sat-view button{background:#222;border:1px solid #414141;border-radius:3px;padding:7px;flex:1}
+.sat-view button{white-space:nowrap;min-width:0;background:#222;border:1px solid #414141;border-radius:3px;padding:7px;flex:1}
 .sat-view button[aria-pressed=true],.viewpoints .view-from-sat{color:#090909;background:var(--accent);font-weight:800}
 @container(max-width:680px){.sat-view{top:58px}}
+@container(max-height:460px){
+  .sat-view{padding:5px 7px;top:52px}
+  .sat-view b{font-size:10px}
+  .sat-view small{margin:2px 0 4px;font-size:9px}
+  .sat-view button{padding:4px 2px;font-size:11px}
+}
+@container(max-height:335px){.sat-view b{display:none}.sat-view{top:44px}}
 .viewpoints{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
 .card>button:last-child{display:block;margin-top:6px}
 .results{padding:8px var(--gutter)}

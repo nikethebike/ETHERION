@@ -16,6 +16,7 @@ export interface Target {
   point:Point
   description?:string
   area?:number
+  landmark?:boolean
   placeKind?:'city'|'country'
   iso?:string
   identity?:Fields

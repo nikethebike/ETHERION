@@ -51,6 +51,7 @@ function illuminate(model:Model,frame:Matrix4,solar:Cartesian3,iss:boolean) {
   }
 }
 
+export type CameraDelta={yaw?:number,pitch?:number,roll?:number,right?:number,up?:number,forward?:number}
 export type SatelliteView='forward'|'down'
 export function stationController(v:Viewer,report:(message:string)=>void,paused:()=>boolean,
   onView:(mode?:SatelliteView,zoom?:number)=>void) {
@@ -65,6 +66,29 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
   const art=satelliteArt(v,()=>report('Атлас ракурсов недоступен'))
   let view:SatelliteView|undefined
   let savedFov=0,savedInputs=true,magnification=1
+  // The displacement and orientation stay in the moving orbital frame.
+  const Q=Cesium.Quaternion
+  const rotation=Q.clone(Q.IDENTITY)
+  const offset=new C()
+  const localDirection=new C(),localUp=new C(),localRight=new C()
+  let travelScale=0,angularScale=1
+  function resetPose(){
+    Q.clone(Q.IDENTITY,rotation)
+    C.clone(C.ZERO,offset)
+    v.scene.requestRender()
+  }
+  function adjust({yaw=0,pitch=0,roll=0,right=0,up=0,forward=0}:CameraDelta){
+    if(!view)return
+    for(const [axis,angle] of [[localUp,-yaw*angularScale],[localRight,pitch*angularScale],[localDirection,roll]] as const){
+      if(angle)Q.multiply(Q.fromAxisAngle(axis,angle),rotation,rotation)
+    }
+    Q.normalize(rotation,rotation)
+    const step=travelScale/Math.max(1,magnification)
+    C.add(offset,C.multiplyByScalar(localRight,right*step,new C()),offset)
+    C.add(offset,C.multiplyByScalar(localUp,up*step,new C()),offset)
+    C.add(offset,C.multiplyByScalar(localDirection,forward*step,new C()),offset)
+    v.scene.requestRender()
+  }
   function leaveView(){
     if(!view)return
     view=undefined
@@ -82,14 +106,32 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     if(lens instanceof Cesium.PerspectiveFrustum){
       // Frame the entire Earth from high orbits. Zoom only changes the lens.
       const fit=2*Math.atan(Math.tan(Math.min(1.48*limb,.78))*Math.max(1,lens.aspectRatio??1))
-      lens.fov=2*Math.atan(Math.tan(Math.min(fit,1.35)/2)/magnification)
-      vertical=lens.fovy!
+      const base=Math.tan(Math.min(fit,1.35)/2)
+      const aspect=Math.max(1,lens.aspectRatio??1)
+      // Keep the optical axis fixed when only the focal length changes.
+      vertical=2*Math.atan(base/aspect)
+      lens.fov=2*Math.atan(base/magnification)
+      angularScale=lens.fovy??vertical
     }
     const tilt=mode==='forward'?Math.max(0,limb-vertical*.23):0
     const sin=Math.sin(tilt),cos=Math.cos(tilt)
-    const direction=M.multiplyByPointAsVector(frame,new C(sin,0,-cos),new C())
-    const up=M.multiplyByPointAsVector(frame,new C(cos,0,sin),new C())
-    camera.setView({destination:position,orientation:{direction,up},endTransform:M.IDENTITY})
+    const basis=Cesium.Matrix3.fromQuaternion(rotation)
+    Cesium.Matrix3.multiplyByVector(basis,new C(sin,0,-cos),localDirection)
+    Cesium.Matrix3.multiplyByVector(basis,new C(cos,0,sin),localUp)
+    C.cross(localDirection,localUp,localRight)
+    const height=Cesium.Cartographic.fromCartesian(position).height
+    travelScale=Math.min(5000000,Math.max(0,height*.5))
+    const distance=C.magnitude(offset)
+    if(distance>travelScale)C.multiplyByScalar(offset,travelScale/distance,offset)
+    M.multiplyByPoint(frame,offset,position)
+    const direction=M.multiplyByPointAsVector(frame,localDirection,new C())
+    const up=M.multiplyByPointAsVector(frame,localUp,new C())
+    // Preserve the orbital basis. Cesium's heading/pitch/roll conversion
+    // discards roll near vertical, tilting geocentric nadir off axis.
+    C.clone(position,camera.position)
+    C.clone(direction,camera.direction)
+    C.clone(up,camera.up)
+    C.cross(direction,up,camera.right)
   }
   function stop() {
     if(!target) return
@@ -143,11 +185,13 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     if(mode){
       if(!view){
         stop()
+        v.camera.lookAtTransform(M.IDENTITY)
         savedInputs=controls.enableInputs
         if(v.camera.frustum instanceof Cesium.PerspectiveFrustum)savedFov=v.camera.frustum.fov??Math.PI/3
         controls.enableInputs=false
         magnification=1
       }
+      resetPose()
       target=t
       view=mode
       onView(view,magnification)
@@ -189,9 +233,15 @@ export function stationController(v:Viewer,report:(message:string)=>void,paused:
     }).catch(()=>{if(id===revision)report('Модель недоступна')})
   }
   function zoom(factor:number){
-    magnification=Cesium.Math.clamp(magnification*factor,1,12)
+    magnification=Cesium.Math.clamp(magnification*factor,.5,24)
     v.scene.requestRender()
     return magnification
   }
-  return {track,stop,zoom,refresh(t:Target){if(t.id===target?.id)target=t},get active(){return !!target},destroy(){off();stop();art.destroy()}}
+  function resetCamera(){
+    if(!view)return
+    resetPose()
+    magnification=1
+    onView(view,magnification)
+  }
+  return {track,stop,zoom,adjust,resetCamera,displacement:()=>C.magnitude(offset),refresh(t:Target){if(t.id===target?.id)target=t},get active(){return !!target},destroy(){off();stop();art.destroy()}}
 }

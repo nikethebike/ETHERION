@@ -2,7 +2,7 @@
 import {visualKeys,visualPresets,type VisualPreset} from './orbitVisual'
 import {languages,modes,type Mode,type Language} from './orbitMaps'
 import {SlidersHorizontal,RotateCcw} from '@lucide/vue'
-defineProps<{online:boolean,fallback:boolean,cloudDisabled:boolean}>()
+defineProps<{online:boolean,fallback:boolean,cloudDisabled:boolean,ionImage:number}>()
 const preset=defineModel<VisualPreset>('preset',{required:true})
 const mapMode=defineModel<Mode>('mapMode',{required:true})
 const language=defineModel<Language>('language',{required:true})
@@ -35,9 +35,10 @@ function reset(){
     <button class="reset" @click="reset"><RotateCcw :size="14"/> Сбросить визуальные эффекты</button>
     <template v-if="!fallback">
       <h3>Карта и небо</h3>
+      <slot/>
       <template v-if="online">
         <div class="segments" aria-label="Вид карты в Visual">
-          <button v-for="(title,key) in modes" :key="key" :aria-pressed="mapMode===key" @click="mapMode=key">{{title}}</button>
+          <button v-for="(title,key) in modes" :key="key" :aria-pressed="!ionImage&&mapMode===key" @click="$emit('update:mapMode',key)">{{title}}</button>
         </div>
         <div v-if="mapMode!=='satellite'" class="segments" aria-label="Язык подписей в Visual">
           <button v-for="(title,key) in languages" :key="key" :aria-pressed="language===key" @click="language=key">{{title}}</button>

@@ -1,18 +1,31 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { cpSync, readFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+// Knockout in Cesium's classic bundle uses indirect eval to locate the window.
+// Use the standard global object and keep the application's strict CSP.
+function cesiumScript(){
+  return readFileSync(resolve('node_modules/cesium/Build/Cesium/Cesium.js'),'utf8')
+    .replaceAll('(0,eval)("this")','globalThis')
+}
 const fonts = ['@fontsource-variable/manrope', '@fontsource-variable/inter', '@fontsource/ibm-plex-mono']
 export default defineConfig({
   plugins: [vue(), {
     name: 'cesium-runtime',
+    configureServer(server){
+      server.middlewares.use('/node_modules/cesium/Build/Cesium/Cesium.js',(_req,res)=>{
+        res.setHeader('Content-Type','text/javascript')
+        res.end(cesiumScript())
+      })
+    },
     writeBundle(options) {
       const source='node_modules/cesium/Build/Cesium'
       const out=resolve(options.dir!, 'assets/cesium')
-      for (const file of ['Cesium.js','Assets','Widgets','Workers','ThirdParty']) {
+      for (const file of ['Assets','Widgets','Workers','ThirdParty']) {
         cpSync(resolve(source,file),resolve(out,file),{recursive:true})
       }
+      writeFileSync(resolve(out,'Cesium.js'),cesiumScript())
       cpSync('node_modules/cesium/LICENSE.md',resolve(out,'LICENSE.md'))
       cpSync('node_modules/flag-icons/flags/4x3',resolve(options.dir!,'assets/flags'),{recursive:true})
     }

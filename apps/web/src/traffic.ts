@@ -46,11 +46,12 @@ export function trafficMarkers(v:Viewer){
       keep.add(t.id)
       if(previous.get(t.id)===t)continue
       previous.set(t.id,t)
-      const b=markers.get(t.id)??collection.add({id:t.id,image:icons[t.layer],width:23,height:23,
+      const position=Cesium.Cartesian3.fromDegrees(...t.point,t.elevation||8)
+      const b=markers.get(t.id)??collection.add({id:t.id,position,image:icons[t.layer],width:23,height:23,
           alignedAxis:Cesium.Cartesian3.UNIT_Z,
           scaleByDistance:new Cesium.NearFarScalar(100000,.98,8500000,.52)})
       markers.set(t.id,b)
-      b.position=Cesium.Cartesian3.fromDegrees(...t.point,t.elevation||8)
+      b.position=position
       b.rotation=-Cesium.Math.toRadians(t.heading||0)
     }
     for(const [id,b] of markers)if(!keep.has(id)){

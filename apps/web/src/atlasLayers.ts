@@ -1,3 +1,4 @@
+import {resource,models} from './ionLayers'
 import {placeTarget,type Place} from './orbitPlaces'
 import type {Cesium3DTileset,Viewer} from 'cesium'
 import type {Point,Target} from './orbit'
@@ -70,7 +71,7 @@ export function atlasLayers(v:Viewer,report:(s:string)=>void) {
   let tiles:Cesium3DTileset|undefined
   let generation=0
   let visibleContent=false
-  let started=0
+  let started=0,mesh=false
   function reset(){
     generation++
     visibleContent=false
@@ -79,47 +80,56 @@ export function atlasLayers(v:Viewer,report:(s:string)=>void) {
     tiles=undefined
     v.scene.requestRender()
   }
-  async function google(key:string){
+  async function google(key:string,asset=0,reserve=false):Promise<void>{
     reset()
-    if(!key)return report('')
+    if(!key&&!asset)return report('')
+    mesh=!asset||asset===2275207
+    const name=reserve?'CWB недоступен · Cesium OSM Buildings':models.find(([id])=>id===asset&&asset)?.[1]||'Google Maps · 3D'
     const id=generation
-    report('Загрузка Google Maps…')
+    report('Загрузка · '+name)
     try {
-      const set=await Cesium.createGooglePhotorealistic3DTileset({key,onlyUsingWithGoogleGeocoder:true},{
+      const options={
         showCreditsOnScreen:true,maximumScreenSpaceError:12,cacheBytes:160*1024*1024,
         maximumCacheOverflowBytes:64*1024*1024
-      })
+      }
+      const set=asset?await Cesium.Cesium3DTileset.fromUrl(await resource(asset),options)
+        :await Cesium.createGooglePhotorealistic3DTileset({key,onlyUsingWithGoogleGeocoder:true},options)
       if(id!==generation||v.isDestroyed()) {set.destroy();return}
+      report(name+' · приблизьте карту')
       set.show=false
       tiles=v.scene.primitives.add(set)
       set.tileVisible.addEventListener(()=>{
         if(id===generation&&!visibleContent){
           visibleContent=true
-          report('Google Maps · 3D')
+          report(name)
           v.scene.requestRender()
         }
       })
       set.tileFailed.addEventListener(()=>{
         if(id!==generation)return
-        report('Google Maps · сбой загрузки плиток')
+        report(name+' · сбой загрузки плиток')
         v.scene.requestRender()
       })
       v.scene.requestRender()
-    } catch {if(id===generation) report('Нет доступа к Google 3D. Проверьте ключ и Map Tiles API.')}
+    } catch {
+      if(id!==generation||v.isDestroyed())return
+      if(asset===2521176)return google('',96188,true)
+      report(asset?'Не удалось загрузить 3D Tiles через ion':'Нет доступа к Google 3D. Проверьте ключ и Map Tiles API.')
+    }
   }
   function visibility(earth:boolean) {
     meteo.show=lines.show=earth
-    const active=!!tiles && earth && v.camera.positionCartographic.height<85000
+    const active=!!tiles && earth && v.camera.positionCartographic.height<(mesh?85000:25000)
     if(tiles && tiles.show!==active){
       tiles.show=active
       visibleContent=false
       started=performance.now()
     }
-    if(active&&!visibleContent&&performance.now()-started>20000){
+    if(mesh&&active&&!visibleContent&&performance.now()-started>20000){
       reset()
       report('Google 3D не загрузился. Отключите слой и подключите заново.')
     }
-    return active&&visibleContent
+    return mesh&&active&&visibleContent
   }
   return {google,visibility,weather,fronts,reset}
 }

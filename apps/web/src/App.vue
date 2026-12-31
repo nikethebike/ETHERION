@@ -404,13 +404,13 @@ async function ask(text:string, aloud:boolean) {
     return
   }
   if(intent.kind==='observe')return observationCommand(text,intent.city,undefined,intent.filter)
-  if(intent.kind==='family'||intent.kind==='city'){
+  if(intent.kind==='family'||intent.kind==='city'||intent.kind==='landmark'){
     const signal=controller!.signal
     if(!orbit.value)beginCommand(text)
     const view=await openAtlas(signal)
     signal.throwIfAborted()
-    if(intent.kind==='city'){
-      const answer=await view.showCity(intent.city,signal)
+    if(intent.kind!=='family'){
+      const answer=intent.kind==='landmark'?await view.showLandmark(intent.name,signal):await view.showCity(intent.city,signal)
       signal.throwIfAborted()
       dock.value.answer=answer
     }else{
@@ -533,7 +533,7 @@ async function mic() {
       if(!text?.trim())throw Error('Речь не распознана. Попробуйте ещё раз.')
       if(orbit.value)dock.value.steps.push('Речь распознана')
       const intent=routeIntent(text,atlas.value?.awaitingCity,radio.playing)
-      if(aloud || (!draft.value.trim() && (['environment','frost','visual','airQuality','radio','archive','observe','camera','webcam','surface','city','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
+      if(aloud || (!draft.value.trim() && (['environment','frost','visual','airQuality','radio','archive','observe','camera','webcam','surface','city','landmark','family','restricted'].includes(intent.kind) || (projection && search.value)))) await ask(text,true)
       else draft.value=(draft.value+' '+text).trim().slice(0,4000)
     })
   }

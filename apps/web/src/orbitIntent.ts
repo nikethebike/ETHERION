@@ -27,6 +27,7 @@ type Intent =
   | {kind:'camera',destination:string}
   | {kind:'observe',city:string,filter?:string}
   | {kind:'family',filter:string}
+  | {kind:'landmark',name:string}
   | {kind:'city',city:string}
   | {kind:'reference'|'chat'|'restricted'|'cancel'}
 
@@ -56,9 +57,11 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
     on:!['скрой','выключи','убери'].includes(surface[1])}
   const action=cameraIntent(phrase)
   if(action)return {kind:'webcam',action}
-  const destination=spaceCommand(phrase)
+  const spatial=/(?:^| )(?:в (?:режиме )?(?:3[ -]?[dд]|три[ -]?(?:д|дэ|де|ди))|на (?:карте|глобусе)|в орбите)(?= |$)/g
+  const plain=phrase.replace(spatial,'').trim()
+  const destination=spaceCommand(plain)
   const place=phrase.match(/^(?:покажи|найди|открой) (?:мне )?(?:на карте )?город (.+)$/)
-  if(place)return {kind:'city',city:place[1]}
+  if(place&&plain===phrase.replace('на карте город ','город '))return {kind:'city',city:place[1]}
   if(destination)return {kind:'camera',destination}
   if(/^(открой|покажи|включи|запусти) (мне )?(режим )?(орбит[ау]|глобус|карту мира)$/.test(phrase))
     return {kind:'camera',destination:'orbit'}
@@ -78,6 +81,12 @@ export function routeIntent(text:string,awaitingCity=false,radioActive=false):In
     let city=(match?.[1]||'').replace(/ (?:сейчас|сегодня|вечером|можно|видны|пролетают|есть|в небе|на карте)(?: .*|$)/,'')
     if(/^(моим|моем|моей|моего|мной|нами|нашим|нашего|небе|карте|головой|окне|городом|городе)( |$)/.test(city))city=''
     return {kind:'observe',city,filter}
+  }
+  const travel=plain.match(/^(покажи|найди|открой|приблизь|подлети|перенеси|перемести|лети) (?:мне |меня )?(?:к |ко )?(.+)$/)
+  if(travel&&!satellite&&!/в проекции|в интернете|^фото |^видео /.test(travel[2])){
+    const name=travel[2].replace(/^(?:город|здание|адрес|объект) /,'')
+    const building=/(?:^| )(?:телецентр|телебашн|башн|собор|музе[йя]|вокзал|стадион|дворец|дворца|аэропорт|небоскреб|замок|кремль|здани|мост(?: |$)|улиц|площад[ьи]|проспект|храм|памятник|театр|ратуш|адрес)/.test(travel[2])
+    if(name&&(plain!==phrase||building||!['покажи','найди','открой'].includes(travel[1])))return {kind:'landmark',name}
   }
   if(/^(?:(?:скажи|расскажи)(?: мне)? )?(?:что такое|кто так(?:ой|ая|ие)|найди в интернете) /.test(phrase)
     ||/^покажи /.test(phrase))return {kind:'reference'}

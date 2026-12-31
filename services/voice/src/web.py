@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import os
 import wave
 from pathlib import Path
 
@@ -49,11 +50,12 @@ async def local(request, handler):
     response = await handler(request)
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Cache-Control"] = "no-store"
+    ion_hosts = "https://api.cesium.com https://assets.ion.cesium.com https://dev.virtualearth.net https://*.tiles.virtualearth.net https://*.tiles.bing.com"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; "
         "style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: https://kamera.vegvesen.no/public/; "
-        "img-src 'self' data: blob: https://tiles.openrailwaymap.org https://services.arcgisonline.com https://tile.googleapis.com https://tilecache.rainviewer.com https://upload.wikimedia.org https://thumb.wikimedia.org https://t.plnspttrs.net; "
-        "connect-src 'self' blob: https://tiles.openrailwaymap.org https://tiles.openfreemap.org https://kamera.vegvesen.no/public/ https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com https://tilecache.rainviewer.com; "
+        f"img-src 'self' data: blob: {ion_hosts} https://tiles.openrailwaymap.org https://services.arcgisonline.com https://tile.googleapis.com https://tilecache.rainviewer.com https://upload.wikimedia.org https://thumb.wikimedia.org https://t.plnspttrs.net; "
+        f"connect-src 'self' blob: {ion_hosts} https://tiles.openrailwaymap.org https://tiles.openfreemap.org https://kamera.vegvesen.no/public/ https://services.arcgisonline.com https://terrain.reearth.land https://tile.googleapis.com https://tilecache.rainviewer.com; "
         "worker-src 'self' blob:; frame-ancestors 'none'"
     )
     return response
@@ -129,6 +131,26 @@ async def chat(request):
     return web.json_response({"answer": answer})
 
 
+def ion_token():
+    """Only the public viewer token is exposed to the local UI."""
+    key = "VITE_CESIUM_ION_TOKEN"
+    if os.getenv(key):
+        return os.environ[key].strip()
+    try:
+        lines = (DIST.parent / ".env.local").read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        name, sep, value = line.partition("=")
+        if sep and name.strip() == key:
+            return value.split("#", 1)[0].strip().strip("\"'")
+    return ""
+
+
+async def ion_config(request):
+    return web.json_response({"token": ion_token()})
+
+
 def create_app():
     app = web.Application(middlewares=[local], client_max_size=1_100_000)
     app[CACHE] = Results()
@@ -191,6 +213,7 @@ def create_app():
     register_radio(app, DATA_DIR / "radio" / "library.sqlite3")
     app.router.add_get("/api/radio/weather", weather_radio_handler())
     register_archive(app)
+    app.router.add_get("/api/orbit/ion-config", ion_config)
     app.router.add_get("/api/orbit/places", places)
     app.router.add_get("/api/orbit/{layer}", orbit_handler())
     app.router.add_post("/api/chat", chat)

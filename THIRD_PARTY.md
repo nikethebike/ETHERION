@@ -4,6 +4,7 @@
 
 | Компонент | Для чего используется | Условия и источники |
 |---|---|---|
+| CesiumJS | Глобус и загрузка слоёв ion. При сборке обращение Knockout к глобальному объекту через eval заменено на globalThis для совместимости с CSP. | [Apache 2.0](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md) · [Cesium ion](https://cesium.com/ion/) |
 | Гидрометцентр России и УкрГМЦ | Сводки и прогнозы гидрологических явлений | [Росгидромет](https://meteoinfo.ru/) · [Ежедневный обзор УкрГМЦ](https://www.meteo.gov.ua/ua/Shchodenna-hidrolohichna-situaciya) · [Предупреждения](https://www.meteo.gov.ua/ua/Hidrolohichni-poperedzhennya) |
 | pdfplumber и Beautiful Soup | Извлечение таблиц PDF и текста HTML | [pdfplumber](https://github.com/jsvine/pdfplumber) · [Beautiful Soup](https://www.crummy.com/software/BeautifulSoup/) |
 | IAEA PRIS и Global Energy Monitor | Годовая выработка по странам и каталог энергоблоков | [PRIS](https://pris-stats.iaea.org/) · [Global Nuclear Power Tracker](https://globalenergymonitor.org/projects/global-nuclear-power-tracker/) |

@@ -3,6 +3,9 @@ import {onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import type {Viewer,ImageryLayer,Entity} from 'cesium'
 import {locate,type Target,type Point,type Fixed} from './orbit'
 import {symbolUrl,targetSymbol} from './mapSymbols'
+import {imageryAssets,ionToken,ionImagery,resource,googlePlaces,type IonSettings} from './ionLayers'
+import SatelliteControls from './SatelliteControls.vue'
+import SatelliteHud from './SatelliteHud.vue'
 import {stationController,type SatelliteView} from './station'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import type {StarFrame} from './useStarlink'
@@ -43,6 +46,8 @@ const props=defineProps<{
   world?:World
   net?:Connectivity
   airQuality?:AirQuality
+  ion:IonSettings
+  hudTarget?:Target,lensZoom:number
   projection?:CameraProjection
   cameras?:RoadCamera[],openCameras:string[],cameraLive:boolean,cameraPreset?:string
   constellation?:StarFrame
@@ -54,6 +59,7 @@ const emit=defineEmits<{
   location:[point:Point,height:number]
   tune:[station:RadioStation]
   road:[station:RoadCamera],cluster:[station:RoadCamera,height:number]
+  ionStatus:[message:string]
   onboard:[mode?:SatelliteView,zoom?:number]
   surfaceFly:[point:Point,height:number]
   star:[id:string]
@@ -68,11 +74,14 @@ const loading=ref(false)
 const root=import.meta.env.DEV?'/node_modules/cesium/Build/Cesium/':'/assets/cesium/'
 declare const Cesium:typeof import('cesium')
 let viewer:Viewer|undefined
+const mountedViewer=shallowRef<Viewer>()
 let atlas:ReturnType<typeof atlasLayers>|undefined
 const googleVisible=ref(false)
 watch(()=>props.weather,grid=>atlas?.weather(grid))
 watch(()=>props.fronts,rows=>atlas?.fronts(rows))
-watch(()=>props.googleKey,key=>atlas?.google(key))
+watch([mountedViewer,()=>props.online,()=>props.googleKey,()=>props.ion.model],([v,on,key,model])=>{
+  if(v)void atlas?.google(on?key:'',on?model:0)
+})
 function lighting() {
   if(!viewer)return
   const c=viewer.clock
@@ -84,7 +93,6 @@ function lighting() {
 }
 watch(()=>[props.epoch,props.rate],lighting)
 const sceneTime=()=>viewer?Cesium.JulianDate.toDate(viewer.clock.currentTime).getTime():props.epoch
-const mountedViewer=shallowRef<Viewer>()
 const worldBoxes=shallowRef<{x:number,y:number}[]>([])
 const reserved=shallowRef<{x:number,y:number}[]>([])
 const stars=ref<InstanceType<typeof Space>>()
@@ -96,6 +104,9 @@ let travel=0
 let arrival=''
 let esri:ImageryLayer|undefined
 let relief:import('cesium').CesiumTerrainProvider|undefined
+let terrainName='Re:Earth'
+const ionImage=ref(''),ionRelief=ref('')
+watch([ionImage,ionRelief],()=>emit('ionStatus',[ionImage.value,ionRelief.value].filter(Boolean).join(' · ')))
 let generation=0
 let disposed=false
 let flight=false
@@ -288,7 +299,7 @@ function go(id:string,finish?:Arrival) {
   }
   travel=requestAnimationFrame(step)
 }
-function move(point:Point,height:number,duration:number,tilt=false,finish?:Arrival,heading=0) {
+function move(point:Point,height:number,duration:number,tilt:boolean|"building"=false,finish?:Arrival,heading=0) {
   if(!viewer) return
   releaseSleigh()
   station?.stop()
@@ -302,10 +313,12 @@ function move(point:Point,height:number,duration:number,tilt=false,finish?:Arriv
   let destination=Cesium.Cartesian3.fromDegrees(...point,height)
   let pitch=-Math.PI/2
   if(tilt){
-    const origin=Cesium.Cartesian3.fromDegrees(...point,Math.max(0,height-2600))
+    const building=tilt==='building'
+    const up=building?430:2600,back=building?610:3200
+    const origin=Cesium.Cartesian3.fromDegrees(...point,Math.max(0,height-up))
     const transform=Cesium.Transforms.eastNorthUpToFixedFrame(origin)
-    destination=Cesium.Matrix4.multiplyByPoint(transform,new Cesium.Cartesian3(0,-3200,2600),new Cesium.Cartesian3())
-    pitch=-Math.atan2(2600,3200)
+    destination=Cesium.Matrix4.multiplyByPoint(transform,new Cesium.Cartesian3(0,-back,up),new Cesium.Cartesian3())
+    pitch=-Math.atan2(up,back)
   }
   const orientation={heading,pitch,roll:0}
   viewer.camera.cancelFlight()
@@ -334,6 +347,10 @@ function focus(t:Target,track=false,localModel=false,mode?:SatelliteView) {
     station?.track(t,track,localModel,mode)
     return
   }
+  if(t.landmark){
+    const ground=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(...t.point))
+    return move(t.point,430+(ground||t.elevation||0),1.8,'building')
+  }
   const heights={space:4800000,geo:40000000,air:(t.elevation||0)+3600,city:2600+(t.elevation||0),seismic:640000,ships:4800}
   const duration=track?(t.layer==='ships'?1.2:0):1.55
   move(t.point,track?viewer.camera.positionCartographic.height:heights[t.layer],duration,t.layer==='city')
@@ -358,7 +375,7 @@ function belt() {
   const latitude=Cesium.Math.clamp(40/aspect,14,32)
   move([29,latitude],Math.min(146000000,Math.max(106000000,aspect*55000000)),1.6)
 }
-defineExpose({sleighView,cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,
+defineExpose({googleSearch(text:string){return viewer?googlePlaces(viewer,text):Promise.resolve([])},resetCamera(){station?.resetCamera()},sleighView,cancelTravel(){stopTravel();viewer?.camera.cancelFlight()},focus,scale,home,go,belt,
   fly:(p:Point,h:number,bearing=0)=>move(p,h,1.6,false,undefined,Cesium.Math.toRadians(bearing))})
 
 // Avoid waiting for elevation tiles while looking down from orbit.
@@ -369,7 +386,7 @@ function syncTerrain() {
   const needed=!googleVisible.value && (height<(active?65000:45000) || viewer.camera.pitch> -1.35)
   if(needed===active) return
   viewer.terrainProvider=needed?relief:new Cesium.EllipsoidTerrainProvider()
-  terrain.value=needed?' · Re:Earth':''
+  terrain.value=needed?' · '+terrainName:''
   viewer.scene.requestRender()
 }
 function layers() {
@@ -404,14 +421,79 @@ function layers() {
     imagery.value='Natural Earth II · снимки недоступны'
     queueMicrotask(()=>{if(id===generation) v.imageryLayers.remove(layer)})
   })
+}
+watch([mountedViewer,()=>props.online,()=>props.ion.terrain],async([v,on,world],_,cleanup)=>{
+  if(!v)return
+  let cancelled=false
+  cleanup(()=>{cancelled=true})
+  relief=undefined
+  terrain.value=ionRelief.value=''
+  v.terrainProvider=new Cesium.EllipsoidTerrainProvider()
+  if(!on)return
+  if(world){
+    ionRelief.value='Загрузка рельефа…'
+    try{
+      const provider=await Cesium.CesiumTerrainProvider.fromUrl(await resource(1),{requestVertexNormals:true})
+      if(cancelled||v.isDestroyed())return
+      relief=provider
+      terrainName='Cesium World Terrain'
+      ionRelief.value='World Terrain · при приближении'
+      syncTerrain()
+      return
+    }catch{if(cancelled)return;ionRelief.value='Рельеф ion недоступен · резервный источник'}
+  }
   Cesium.CesiumTerrainProvider.fromUrl('https://terrain.reearth.land/cesium-mesh/ellipsoid/',{
     credit:'Re:Earth',requestVertexNormals:true
   }).then(p=>{
-    if(id!==generation) return
+    if(cancelled||v.isDestroyed())return
     relief=p
+    terrainName='Re:Earth'
     syncTerrain()
-  }).catch(()=>{if(id===generation) terrain.value=' · без рельефа'})
-}
+  }).catch(()=>{if(!cancelled)terrain.value=' · без рельефа'})
+})
+watch(googleVisible,syncTerrain)
+watch([mountedViewer,()=>props.online,()=>props.ion.image],async([v,on,id],_,cleanup)=>{
+  ionImage.value=''
+  if(!v||!on||!id)return
+  const name=imageryAssets.find(([asset])=>asset===id)?.[1]??'Cesium ion'
+  let closed=false
+  const layers:ImageryLayer[]=[]
+  function remove(){
+    if(closed)return
+    closed=true
+    if(!v||v.isDestroyed())return
+    for(const layer of layers)v.imageryLayers.remove(layer)
+    if(esri)esri.show=true
+    imagery.value=esri?'Esri World Imagery':'Natural Earth II'
+    v.scene.requestRender()
+  }
+  cleanup(remove)
+  function fail(){
+    if(closed)return
+    remove()
+    ionImage.value=name+' · недоступно, включена резервная карта'
+  }
+  ionImage.value='Загрузка · '+name
+  try{
+    const accessToken=await ionToken()
+    if(closed)return
+    const ids=id===3830185?[3830182,id]:[id]
+    const providers=await Promise.all(ids.map(asset=>ionImagery(asset,accessToken)))
+    if(closed||v.isDestroyed())return
+    let failures=0,last=0
+    for(const provider of providers){
+      provider.errorEvent.addEventListener(()=>{
+        if(Date.now()-last>3000)failures=0
+        last=Date.now()
+        if(++failures>=6)queueMicrotask(fail)
+      })
+      layers.push(v.imageryLayers.addImageryProvider(provider,Math.min(v.imageryLayers.length,(esri?2:1)+layers.length)))
+    }
+    if(esri)esri.show=false
+    imagery.value=ionImage.value=name
+    v.scene.requestRender()
+  }catch{fail()}
+})
 const wake:[number,number,number][]=[]
 let wakeTime=0
 function updateWake(t:Target) {
@@ -543,7 +625,7 @@ watch([mountedViewer,()=>props.mode,()=>props.language,()=>props.online],([v,mod
   if(!v)return
   const drawing=online&&mode!=='satellite'
   v.scene.globe.enableLighting=!drawing
-  if(esri)esri.show=!drawing||mode==='hybrid'
+  if(esri&&!props.ion.image)esri.show=!drawing||mode==='hybrid'
   if(drawing)cleanup(mountMap(v,mode,language,esri,s=>{mapStatus.value=s}))
   v.scene.requestRender()
 })
@@ -598,7 +680,6 @@ function setup() {
     atlas=atlasLayers(v,s=>emit('google',s))
     atlas.weather(props.weather)
     atlas.fronts(props.fronts)
-    if(props.googleKey)void atlas.google(props.googleKey)
     station=stationController(v,message=>modelStatus.value=message,()=>props.paused,(mode,factor)=>{
       onboard.value=mode
       emit('onboard',mode,factor)
@@ -637,8 +718,8 @@ function setup() {
       const earth=!!onboard.value||r<24 && (!arrival || arrival==='system' || !!travel)
       googleVisible.value=atlas?.visibility(earth)??false
       scene.globe.show=earth&&!googleVisible.value
-      scene.sun.show=earth
-      scene.moon.show=earth
+      if(scene.sun)scene.sun.show=earth
+      if(scene.moon)scene.moon.show=earth
       if(scene.skyAtmosphere) scene.skyAtmosphere.show=earth
     })
     const updateView=()=>{
@@ -719,7 +800,9 @@ onBeforeUnmount(()=>{
 </script>
 <template>
   <Space v-if="mountedViewer" ref="stars" :viewer="mountedViewer" :paused="paused" :google="googleVisible"/>
-  <div class="earth" ref="host" @wheel="interactive();stopTravel();if(onboard)scale($event.deltaY<0?1.12:1/1.12);if(frost?.tv)emit('manual')" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <div class="earth" ref="host" @wheel="interactive();stopTravel();if(frost?.tv)emit('manual')" @pointerdown="interactive();stopTravel();if(!station?.active)emit('manual')"></div>
+  <SatelliteControls v-if="onboard" @adjust="station?.adjust($event)" @zoom="scale" @reset="station?.resetCamera()"/>
+  <SatelliteHud v-if="onboard&&mountedViewer&&hudTarget" :viewer="mountedViewer" :target="hudTarget" :zoom="lensZoom" :displacement="station?.displacement"/>
   <template v-if="!onboard">
   <FrostJourneyScene v-if="mountedViewer&&frost&&!distant" :viewer="mountedViewer" :route="frost.route" :frame="frost.frame" :close="sleighClose"/>
   <OrbitArchive v-if="mountedViewer&&archive&&!distant" :viewer="mountedViewer" v-model="report"/>

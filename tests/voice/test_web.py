@@ -14,6 +14,15 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.client.close)
         self.headers = {"Host": "127.0.0.1:5180", "X-Etherion": "web"}
 
+    async def test_ion_viewer_token_is_local_and_not_cached(self):
+        path = "/api/orbit/ion-config"
+        with patch.dict("os.environ", VITE_CESIUM_ION_TOKEN="viewer-test"):
+            denied = await self.client.get(path, headers={"Host": self.headers["Host"]})
+            self.assertEqual(denied.status, 403)
+            result = await self.client.get(path, headers=self.headers)
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+            self.assertEqual(await result.json(), {"token": "viewer-test"})
+
     async def test_only_local_clients(self):
         for headers in ({"Host": "127.0.0.1:5180"}, {**self.headers, "Origin": "https://example.org"},
                         {**self.headers, "Host": "example.org"}):

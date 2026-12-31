@@ -3,7 +3,7 @@ import {findPlaces,rows,type Weather,type Front} from './atlasLayers'
 import {vessel,type Target,type Point} from './orbit'
 import {familyFilter} from './satelliteFamilies'
 
-export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>) {
+export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>,google:Ref<boolean>,geocode:(text:string)=>Promise<Target[]>) {
   const googleKey=ref(''),googleStatus=ref(''),keyInput=ref('')
   const weather=shallowRef<Weather[]>([]),fronts=shallowRef<Front[]>([])
   const places=shallowRef<Target[]>([]),traffic=shallowRef<Target[]>([])
@@ -24,6 +24,12 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
     places.value=[]
     placeStatus.value=''
   }
+  function setLandmarks(results:Target[],status:string){
+    clearTimeout(typing)
+    clearSearch()
+    places.value=results.map(t=>({...t,landmark:true}))
+    placeStatus.value=status
+  }
   let typing=0
   watch(query,q=>{
     clearTimeout(typing)
@@ -31,6 +37,7 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
     if(q.trim().length>=2&&!familyFilter(q))typing=window.setTimeout(()=>search(true),200)
   })
   onUnmounted(()=>clearTimeout(typing))
+  watch(google,()=>{clearTimeout(typing);clearSearch()})
   async function search(localOnly=false){
     clearTimeout(typing)
     if(query.value.trim().length<2)return
@@ -38,6 +45,14 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
     placeStatus.value='Поиск…'
     const signal=begin('cities')
     try {
+      if(google.value){
+        if(localOnly){placeStatus.value='Для поиска Google нажмите «Города»';return}
+        const results=await geocode(query.value.trim())
+        if(signal.aborted)return
+        places.value=results
+        placeStatus.value='Google Maps · '+results.length
+        return
+      }
       const local=await findPlaces(query.value.trim(),signal,'local')
       const remote=!localOnly&&online.value&&!googleKey.value
         ?await findPlaces(query.value.trim(),signal,'online').catch(()=>[]):[]
@@ -136,6 +151,6 @@ export function useAtlas(online:Ref<boolean>,center:Ref<Point>,query:Ref<string>
   }
   watch(online,enabled=>{if(!enabled)reset()})
   onUnmounted(reset)
-  return {googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
+  return {setLandmarks,googleKey,googleStatus,keyInput,weather,fronts,traffic,places,placeStatus,search,
     conditions,meteoStatus,forecast,frontStatus,marine,seaStatus,stopSea,clearWeather,clearFronts}
 }
